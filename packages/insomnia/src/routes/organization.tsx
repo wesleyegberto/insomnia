@@ -24,7 +24,6 @@ import { SettingsModal, showSettingsModal } from '~/ui/components/modals/setting
 import { KonnectMovedOnboarding } from '~/ui/components/project/konnect-moved-onboarding';
 import { OrganizationSelect } from '~/ui/components/project/organization-select';
 import { AppDataCacheProvider } from '~/ui/context/app/insomnia-app-data-context';
-import { InsomniaEventStreamProvider } from '~/ui/context/app/insomnia-event-stream-context';
 import { SidebarContext } from '~/ui/context/app/insomnia-sidebar-context';
 import { InsomniaTabProvider } from '~/ui/context/app/insomnia-tab-context';
 import { RunnerProvider } from '~/ui/context/app/runner-context';
@@ -249,7 +248,7 @@ const Component = () => {
   useDocBodyKeyboardShortcuts({ sidebar_toggle: toggleSidebar });
 
   return (
-    <InsomniaEventStreamProvider>
+    <>
       <AppDataCacheProvider>
         <InsomniaTabProvider>
           <SidebarContext.Provider value={{ isSidebarCollapsed: isSidebarCollapsed ?? false, toggleSidebar }}>
@@ -418,7 +417,7 @@ const Component = () => {
           </SidebarContext.Provider>
         </InsomniaTabProvider>
       </AppDataCacheProvider>
-    </InsomniaEventStreamProvider>
+    </>
   );
 };
 

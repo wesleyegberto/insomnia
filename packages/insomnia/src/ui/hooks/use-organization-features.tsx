@@ -1,4 +1,4 @@
-import { type Billing, type FeatureList, getOrganizationFeatures } from 'insomnia-api';
+import { type Billing, type FeatureList } from 'insomnia-api';
 import { models, services } from 'insomnia-data';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
@@ -24,11 +24,21 @@ export const fallbackBilling = Object.freeze<Billing>({
   accessDenied: false,
 });
 
+// Offline-only: every feature is available in the local organization. Admin enforcements
+// (RBAC, hiding confidential values) do not apply since there is no organization admin.
+export const offlineFeatures = Object.freeze<FeatureList>({
+  bulkImport: { enabled: true, reason: '' },
+  gitSync: { enabled: true, reason: '' },
+  orgBasicRbac: { enabled: false, reason: 'Not available offline' },
+  aiMockServers: { enabled: true, reason: '' },
+  aiCommitMessages: { enabled: true, reason: '' },
+  aiMcpClient: { enabled: true, reason: '' },
+  hideSecretValuesInPreviewAndConsole: { enabled: false, reason: 'Not available offline' },
+});
+
 /**
- * Fetches the organization's features and billing from the Insomnia API using
- * TanStack Query. Keying on the organization ID means all consumers share a
- * single resolved copy from the server-data cache, so the value can no longer
- * desync between components (the root cause of the missing Konnect tab).
+ * Resolves the organization's features and billing locally. The local organization gets every
+ * feature; any other organization (e.g. the Scratch Pad) keeps the restricted fallback.
  *
  * @param organizationIdParam optional explicit organization ID; defaults to the
  * `organizationId` route param.
@@ -37,22 +47,9 @@ export function useOrganizationPermissions(organizationIdParam?: string) {
   const params = useParams() as { organizationId?: string };
   const organizationId = organizationIdParam ?? params.organizationId ?? '';
 
-  const isEnabled = !!organizationId && !models.organization.isLocalOrganizationId(organizationId);
-
-  const { data } = useServerQuery({
-    queryKey: ['organization-features', organizationId],
-    queryFn: async () => {
-      const { id: sessionId } = await services.userSession.get();
-      const result = await getOrganizationFeatures({ organizationId, sessionId });
-      return result;
-    },
-    enabled: isEnabled,
-  });
-
-  // Fall back to safe defaults while loading, when disabled (scratchpad/local-only), or on error.
   return {
-    features: data?.features ?? fallbackFeatures,
-    billing: data?.billing ?? fallbackBilling,
+    features: models.organization.isOfflineOrganizationId(organizationId) ? offlineFeatures : fallbackFeatures,
+    billing: fallbackBilling,
   };
 }
 
