@@ -42,7 +42,6 @@ import type {
 import type { RenderedRequest, RenderPurpose } from '~/common/templating/types';
 import { convertHarRequestKeepingMask } from '~/common/utils/url/confidential-mask';
 import { bundleSpectralRuleset } from '~/main/bundle-spectral-ruleset';
-import { initializeWorkspaceBackendProject, syncNewWorkspaceIfNeeded } from '~/main/cloud-sync/initialization';
 import {
   exportHarCurrentRequest,
   exportHarRequest,
@@ -240,7 +239,6 @@ export interface RendererToMainBridgeAPI {
   cancelAuthorizationInDefaultBrowser: typeof cancelAuthorizationInDefaultBrowser;
   setMenuBarVisibility: (visible: boolean) => void;
   installPlugin: typeof installPlugin;
-  initializeWorkspaceBackendProject: typeof initializeWorkspaceBackendProject;
   parseImport: typeof convert;
   multipartBufferToArray: (options: { bodyBuffer: Uint8Array | null; contentType: string }) => Promise<Part[]>;
   writeFile: (options: WriteFileForRendererOptions) => Promise<string>;
@@ -354,7 +352,6 @@ export interface RendererToMainBridgeAPI {
     | { response: Awaited<ReturnType<GenerateMcpSamplingResponseFunction>>; error: undefined }
     | { response: undefined; error: string }
   >;
-  syncNewWorkspaceIfNeeded: typeof syncNewWorkspaceIfNeeded;
   plugins: PluginsBridgeAPI;
   templatingDb: {
     getAuthToken: () => Promise<string>;
@@ -461,12 +458,6 @@ export function registerMainHandlers() {
   ipcMainHandle('parseImport', async (_, ...args: Parameters<typeof convert>) => {
     return convert(...args);
   });
-  ipcMainHandle(
-    'initializeWorkspaceBackendProject',
-    async (_, options: Parameters<typeof initializeWorkspaceBackendProject>[0]) => {
-      return initializeWorkspaceBackendProject(options);
-    },
-  );
   ipcMainHandle('writeFile', async (_, options: WriteFileForRendererOptions) => {
     try {
       return await writeFileForRenderer(options);
@@ -697,9 +688,6 @@ export function registerMainHandlers() {
   });
 
   ipcMainHandle('extractJsonFileFromPostmanDataDumpArchive', extractPostmanDataDumpHandler);
-  ipcMainHandle('syncNewWorkspaceIfNeeded', async (_, options: Parameters<typeof syncNewWorkspaceIfNeeded>[0]) => {
-    return syncNewWorkspaceIfNeeded(options);
-  });
 
   ipcMainHandle('getLocalStorageDataFromFileOrigin', async () => {
     const tmpDir = app.getPath('userData');

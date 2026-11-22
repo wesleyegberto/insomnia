@@ -900,14 +900,6 @@ export const ImportExport: FC<Props> = ({ hideSettingsModal, onModalChange }) =>
               <span>Export all data {`(${workspaceCount} files)`}</span>
             </Button>
 
-            <Button
-              className="flex items-center justify-center gap-2 rounded-xs border border-solid border-(--hl-md) px-4 py-1 text-sm font-semibold text-(--color-font) ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
-              isDisabled={!userSession.id}
-              onPress={() => window.main.openInBrowser('https://insomnia.rest/create-run-button')}
-            >
-              <i className="fa fa-file-import" />
-              Create Run Button
-            </Button>
           </div>
         </div>
         {showImportButtons && (

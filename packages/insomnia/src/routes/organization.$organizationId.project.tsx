@@ -18,7 +18,6 @@ import { SyncBar } from '~/ui/components/sidebar/sync-bar';
 import { useSidebarContext } from '~/ui/context/app/insomnia-sidebar-context';
 import { useOrganizationStorageRule } from '~/ui/hooks/use-organization-storage-rule';
 import { useServerQuery } from '~/ui/hooks/use-query';
-import { useRemoteBackendProjectsInvalidation } from '~/ui/hooks/use-remote-files';
 
 /**
  * Shared layout for everything under `/organization/:organizationId/project` — both the index
@@ -78,8 +77,6 @@ const Component = () => {
       navigationSidebarRef.current.expandProject(projectId);
     }
   }, [searchParams, projectId]);
-
-  useRemoteBackendProjectsInvalidation(organizationId);
 
   return (
     <>

@@ -30,13 +30,6 @@ export const ProjectTypeSelect = ({ value, onChange, storageRules }: Props) => {
       isDisabled: !storageRules.enableLocalVault,
     },
     {
-      type: 'remote',
-      icon: 'globe',
-      name: 'Cloud Sync',
-      description: 'Out of the box collaboration with data stored securely to the cloud.',
-      isDisabled: !storageRules.enableCloudSync,
-    },
-    {
       type: 'git',
       icon: ['fab', 'git-alt'],
       name: 'Git Sync',

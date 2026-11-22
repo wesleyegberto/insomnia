@@ -15,7 +15,6 @@ import { invariant } from '~/common/utils/invariant';
 import { invokeWithNormalizedError } from '~/main/ipc/invoke';
 import type { LLMBackend, LLMConfig, LLMConfigServiceAPI } from '~/main/llm-config-service';
 import type { PluginInvokeMethod } from '~/plugins/invoke-method';
-import { isUserAbortResolveMergeConflictError, UserAbortResolveMergeConflictError } from '~/sync/vcs/utils';
 import { servicesProxy } from '~/ui/renderer-services-proxy';
 
 import type { GitServiceAPI } from './main/git-service';
@@ -245,7 +244,6 @@ const main: Window['main'] = {
   installPlugin: (lookupName: string, allowScopedPackageNames = false) =>
     invokeWithNormalizedError('installPlugin', lookupName, allowScopedPackageNames),
   createPlugin: options => invokeWithNormalizedError('createPlugin', options),
-  initializeWorkspaceBackendProject: options => invokeWithNormalizedError('initializeWorkspaceBackendProject', options),
   runTests: src => invokeWithNormalizedError('run-tests', src),
   curlRequest: options => invokeWithNormalizedError('curlRequest', options),
   cancelCurlRequest: options => ipcRenderer.send('cancelCurlRequest', options),
@@ -350,7 +348,6 @@ const main: Window['main'] = {
   },
   extractJsonFileFromPostmanDataDumpArchive: archivePath =>
     invokeWithNormalizedError('extractJsonFileFromPostmanDataDumpArchive', archivePath),
-  syncNewWorkspaceIfNeeded: options => invokeWithNormalizedError('syncNewWorkspaceIfNeeded', options),
   getLocalStorageDataFromFileOrigin: () => invokeWithNormalizedError('getLocalStorageDataFromFileOrigin'),
   generateMockRouteDataFromSpec: (
     openApiSpec: string | undefined,
@@ -500,20 +497,6 @@ const env: Window['env'] = {
   INSOMNIA_GITHUB_API_URL: process.env.INSOMNIA_GITHUB_API_URL,
 };
 
-const invokeSyncMethod = async (methodName: string, ...args: unknown[]) => {
-  try {
-    return await invokeWithNormalizedError('main.invoke', 'sync', methodName, ...args);
-  } catch (error) {
-    if (isUserAbortResolveMergeConflictError(error)) {
-      throw new UserAbortResolveMergeConflictError(
-        'message' in error && typeof error.message === 'string' ? error.message : undefined,
-      );
-    }
-
-    throw error;
-  }
-};
-
 if (process.contextIsolated) {
   contextBridge.exposeInMainWorld('main', main);
   contextBridge.exposeInMainWorld('dialog', dialog);
@@ -532,10 +515,6 @@ if (process.contextIsolated) {
   );
 
   contextBridge.exposeInMainWorld('_mainInvoke', (domain: string, methodName: string, ...args: unknown[]) => {
-    if (domain === 'sync' && methodName !== 'pullRemoteBackendProject') {
-      return invokeSyncMethod(methodName, ...args);
-    }
-
     return invokeWithNormalizedError('main.invoke', domain, methodName, ...args);
   });
 

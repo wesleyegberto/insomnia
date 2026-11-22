@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fieldEncryption, sync } from '../ipc';
+import { fieldEncryption, git } from '../ipc';
 
 describe('IPC triggers of the renderer', () => {
   const mainInvoke = vi.fn(async (..._args: unknown[]) => 'answer');
@@ -28,12 +28,12 @@ describe('IPC triggers of the renderer', () => {
     ]);
   });
 
-  it('keeps the domains apart: the sync trigger still goes to sync', async () => {
+  it('keeps the domains apart: the git trigger still goes to git', async () => {
     stubWindow();
 
-    await (sync as unknown as { fork: (...args: unknown[]) => Promise<unknown> }).fork('wrk_1', 'branch');
+    await (git as unknown as { fetch: (...args: unknown[]) => Promise<unknown> }).fetch('proj_1');
 
-    expect(mainInvoke).toHaveBeenCalledWith('sync', 'fork', 'wrk_1', 'branch');
+    expect(mainInvoke).toHaveBeenCalledWith('git', 'fetch', 'proj_1');
   });
 
   it('only reaches the main process when a method is called, not when the trigger is imported', () => {

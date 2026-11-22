@@ -22,7 +22,6 @@ import { workspaceChildrenKeys } from '~/common/app-data';
 import { filterCollection, flattenCollectionChildren } from '~/common/collection';
 import type { SortOrder } from '~/common/constants';
 import { scopeToBgColorMap, scopeToIconMap, scopeToTextColorMap } from '~/common/get-workspace-label';
-import { getUnsyncedRemoteWorkspaces } from '~/common/project';
 import { sortMethodMap } from '~/common/sorting';
 import { useProjectDeleteActionFetcher } from '~/routes/organization.$organizationId.project.$projectId.delete';
 import { AnalyticsEvent } from '~/ui/analytics';
@@ -37,11 +36,9 @@ import { EmptyNode } from '~/ui/components/sidebar/project-navigation-sidebar/em
 import { KonnectEnvOnboarding } from '~/ui/components/sidebar/project-navigation-sidebar/konnect-env-onboarding';
 import { KonnectSyncIntro } from '~/ui/components/sidebar/project-navigation-sidebar/konnect-sync-intro/konnect-sync-intro';
 import { SidebarFocusOnboarding } from '~/ui/components/sidebar/project-navigation-sidebar/sidebar-focus-onboarding';
-import { UnsyncedWorkspaceNode } from '~/ui/components/sidebar/project-navigation-sidebar/unsynced-workspace-node';
 import { useProjectNavigationSidebarData } from '~/ui/components/sidebar/project-navigation-sidebar/use-navigation-sidebar-data';
 import { useDBQueryClient } from '~/ui/context/app/insomnia-app-data-context';
 import { useTabNavigate } from '~/ui/hooks/use-insomnia-tab';
-import { useRemoteFilesByProjectId } from '~/ui/hooks/use-remote-files';
 import { useSettingsPatcher } from '~/ui/hooks/use-request';
 import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
 import { isPrimaryClickModifier } from '~/ui/utils';
@@ -168,10 +165,6 @@ const ProjectNavigationSidebarInner = (
   // affordance on the organization instead — the Scratch Pad organization never accepts new ones.
   const isScratchPadOrganization = models.organization.isScratchpadOrganizationId(organizationId);
 
-  // Unsynced remote files grouped by projectId, sourced from a shared server-data query
-  // (deduped with the project view). Refresh is handled inside the hook via CLOUD_SYNC_FILE_CHANGE.
-  const unsyncedFilesByProjectId = useRemoteFilesByProjectId(organizationId, organizationProjects);
-
   useEffect(() => {
     if (projectNavigationSidebarFilter) {
       window.main.trackAnalyticsEvent({
@@ -213,10 +206,7 @@ const ProjectNavigationSidebarInner = (
           sortedWorkspaces = [...workspaces].sort((a, b) => sortMethodMap[workspaceOrder](a, b));
         }
 
-        const unsyncedWorkspaces = models.project.isRemoteProject(project)
-          ? getUnsyncedRemoteWorkspaces(unsyncedFilesByProjectId.get(projectId) || [], sortedWorkspaces)
-          : [];
-        const allWorkspaces = [...sortedWorkspaces, ...unsyncedWorkspaces];
+        const allWorkspaces = sortedWorkspaces;
         // If there is no workspace under the project, show an empty workspace if no active filter
         if (allWorkspaces.length === 0 && !activeFilter) {
           items.push({
@@ -229,176 +219,146 @@ const ProjectNavigationSidebarInner = (
         }
 
         for (const workspace of allWorkspaces) {
-          if (workspace.scope === 'unsynced') {
-            // When a filter is active, show the unsynced workspace only if its name matches the filter.
-            const unsyncedWorkspaceMatchesFilter =
-              !activeFilter ||
-              Boolean(
-                fuzzyMatchAll(activeFilterLower, [workspace.name?.toLowerCase() || ''], {
-                  splitSpace: true,
-                  loose: true,
-                })?.indexes,
-              );
-            items.push({
-              kind: 'unsyncedWorkspace',
-              organizationId,
-              project: project,
-              doc: {
-                // ensure _id is present in doc for unsynced workspace flat item
-                _id: workspace.id,
-                ...workspace,
-              },
-              collapsed: false,
-              hidden: activeFilter ? !unsyncedWorkspaceMatchesFilter : isProjectCollapsed,
-            });
-          } else {
-            const { scope, _id: workspaceId } = workspace as Workspace;
-            const isCollection = scope === 'collection' || scope === 'design';
-            // Only collection workspace has nested children
-            const isWorkspaceCollapsed = !(
-              isCollection && (expandedProjectAndWorkspaceIds ?? []).includes(workspaceId)
+          const { scope, _id: workspaceId } = workspace;
+          const isCollection = scope === 'collection' || scope === 'design';
+          // Only collection workspace has nested children
+          const isWorkspaceCollapsed = !(isCollection && (expandedProjectAndWorkspaceIds ?? []).includes(workspaceId));
+
+          // Change indicators apply to git and cloud (remote) projects only
+          const showSyncStatus = models.project.isRemoteProject(project) || models.project.isGitProject(project);
+          const workspaceMeta = showSyncStatus ? workspaceMetas.find(wm => wm.parentId === workspaceId) : undefined;
+          const hasUncommittedChanges = !!workspaceMeta?.hasUncommittedChanges;
+          const hasUnpushedChanges = !!workspaceMeta?.hasUnpushedChanges;
+          if (hasUncommittedChanges || hasUnpushedChanges) {
+            const workspaceProjectItem = items.find(i => i.kind === 'project' && i.doc._id === projectId) as Extract<
+              FlatItem,
+              { kind: 'project' }
+            >;
+            if (workspaceProjectItem) {
+              workspaceProjectItem.showSyncStatus = showSyncStatus;
+            }
+          }
+
+          items.push({
+            kind: 'workspace',
+            organizationId,
+            project: project,
+            doc: workspace as Workspace,
+            hasUncommittedChanges,
+            hasUnpushedChanges,
+            collapsed: isWorkspaceCollapsed,
+            hidden: isProjectCollapsed,
+          });
+
+          const requestsAndMetaInWorkspace = collectionChildrenAndMetaByWorkspaceIds.get(
+            workspaceId,
+          ) as CollectionWorkspaceChildren;
+          // build collection children if it's a collection workspace and parent workspace and project are not collapsed or there is an active filter
+          const shouldHideCollectionChildren = isWorkspaceCollapsed || isProjectCollapsed;
+          let collectionChildren =
+            (!shouldHideCollectionChildren || !!activeFilter) && requestsAndMetaInWorkspace
+              ? flattenCollectionChildren(
+                  workspaceId,
+                  shouldHideCollectionChildren,
+                  requestsAndMetaInWorkspace,
+                  collectionSortOrders[workspaceId] || 'type-manual',
+                )
+              : [];
+
+          if (activeFilter) {
+            // apply filter to collection children first
+            collectionChildren = filterCollection(collectionChildren, activeFilter);
+            const collectionChildMatchesFilter = collectionChildren.some(child => !child.hidden);
+            const workspaceMatchesFilter = Boolean(
+              fuzzyMatchAll(
+                activeFilterLower,
+                // Todo: support remote files (cloud sync) in filter
+                [workspace.name?.toLowerCase() || ''],
+                { splitSpace: true, loose: true },
+              )?.indexes,
             );
+            const shouldHide = !collectionChildMatchesFilter && !workspaceMatchesFilter;
+            // If workspace or any of its collection child matches the filter, show the workspace; otherwise hide
+            items.find(i => i.kind === 'workspace' && i.doc._id === workspaceId)!.hidden = shouldHide;
+          }
+          // Show pinned collection children when the workspace is expanded
+          const pinnedCollectionChildren = shouldHideCollectionChildren
+            ? []
+            : // Filter out pinned requests by pinned attribute. Besides, when there is an active filter, also filter out un-matched requests.
+              collectionChildren.filter(child => child.pinned && !(activeFilter ? child.hidden : false));
 
-            // Change indicators apply to git and cloud (remote) projects only
-            const showSyncStatus = models.project.isRemoteProject(project) || models.project.isGitProject(project);
-            const workspaceMeta = showSyncStatus ? workspaceMetas.find(wm => wm.parentId === workspaceId) : undefined;
-            const hasUncommittedChanges = !!workspaceMeta?.hasUncommittedChanges;
-            const hasUnpushedChanges = !!workspaceMeta?.hasUnpushedChanges;
-            if (hasUncommittedChanges || hasUnpushedChanges) {
-              const workspaceProjectItem = items.find(i => i.kind === 'project' && i.doc._id === projectId) as Extract<
-                FlatItem,
-                { kind: 'project' }
-              >;
-              if (workspaceProjectItem) {
-                workspaceProjectItem.showSyncStatus = showSyncStatus;
-              }
-            }
-
+          if (pinnedCollectionChildren.length > 0) {
             items.push({
-              kind: 'workspace',
+              kind: 'pinnedHeader',
+              hidden: false,
+              workspaceId,
+              doc: { _id: getSidebarPinnedHeaderId(workspaceId), name: 'Pinned' },
+            });
+          }
+
+          pinnedCollectionChildren.forEach((child, idx) => {
+            items.push({
+              kind: 'pinnedRequest',
               organizationId,
               project: project,
-              doc: workspace as Workspace,
-              hasUncommittedChanges,
-              hasUnpushedChanges,
-              collapsed: isWorkspaceCollapsed,
-              hidden: isProjectCollapsed,
+              workspace: workspace as Workspace,
+              children: child.children,
+              ancestors: child.ancestors,
+              doc: child.doc,
+              collapsed: child.collapsed,
+              hidden: false,
+              level: child.level,
+              pinned: child.pinned,
+              isFirstPinned: idx === 0,
+              isLastPinned: idx === pinnedCollectionChildren.length - 1,
             });
+          });
 
-            const requestsAndMetaInWorkspace = collectionChildrenAndMetaByWorkspaceIds.get(
-              workspaceId,
-            ) as CollectionWorkspaceChildren;
-            // build collection children if it's a collection workspace and parent workspace and project are not collapsed or there is an active filter
-            const shouldHideCollectionChildren = isWorkspaceCollapsed || isProjectCollapsed;
-            let collectionChildren =
-              (!shouldHideCollectionChildren || !!activeFilter) && requestsAndMetaInWorkspace
-                ? flattenCollectionChildren(
-                    workspaceId,
-                    shouldHideCollectionChildren,
-                    requestsAndMetaInWorkspace,
-                    collectionSortOrders[workspaceId] || 'type-manual',
-                  )
-                : [];
-
-            if (activeFilter) {
-              // apply filter to collection children first
-              collectionChildren = filterCollection(collectionChildren, activeFilter);
-              const collectionChildMatchesFilter = collectionChildren.some(child => !child.hidden);
-              const workspaceMatchesFilter = Boolean(
-                fuzzyMatchAll(
-                  activeFilterLower,
-                  // Todo: support remote files (cloud sync) in filter
-                  [workspace.name?.toLowerCase() || ''],
-                  { splitSpace: true, loose: true },
-                )?.indexes,
-              );
-              const shouldHide = !collectionChildMatchesFilter && !workspaceMatchesFilter;
-              // If workspace or any of its collection child matches the filter, show the workspace; otherwise hide
-              items.find(i => i.kind === 'workspace' && i.doc._id === workspaceId)!.hidden = shouldHide;
-            }
-            // Show pinned collection children when the workspace is expanded
-            const pinnedCollectionChildren = shouldHideCollectionChildren
-              ? []
-              : // Filter out pinned requests by pinned attribute. Besides, when there is an active filter, also filter out un-matched requests.
-                collectionChildren.filter(child => child.pinned && !(activeFilter ? child.hidden : false));
-
-            if (pinnedCollectionChildren.length > 0) {
+          collectionChildren.forEach(child => {
+            items.push({
+              kind: 'collectionChild',
+              organizationId,
+              project: project,
+              workspace: workspace as Workspace,
+              children: child.children,
+              ancestors: child.ancestors,
+              doc: child.doc,
+              collapsed: child.collapsed,
+              hidden: child.hidden,
+              level: child.level,
+              pinned: child.pinned,
+            });
+            if (models.requestGroup.isRequestGroupId(child.doc._id) && child.children?.length === 0 && !activeFilter) {
+              // If there is a request group with no children, add an empty folder node
               items.push({
-                kind: 'pinnedHeader',
-                hidden: false,
-                workspaceId,
-                doc: { _id: getSidebarPinnedHeaderId(workspaceId), name: 'Pinned' },
-              });
-            }
-
-            pinnedCollectionChildren.forEach((child, idx) => {
-              items.push({
-                kind: 'pinnedRequest',
+                kind: 'emptyFolder',
                 organizationId,
-                project: project,
+                project,
                 workspace: workspace as Workspace,
-                children: child.children,
-                ancestors: child.ancestors,
-                doc: child.doc,
-                collapsed: child.collapsed,
-                hidden: false,
+                requestGroup: child.doc as RequestGroup,
+                doc: { _id: `empty-folder-${child.doc._id}`, name: '' },
+                hidden: child.collapsed,
                 level: child.level,
-                pinned: child.pinned,
-                isFirstPinned: idx === 0,
-                isLastPinned: idx === pinnedCollectionChildren.length - 1,
-              });
-            });
-
-            collectionChildren.forEach(child => {
-              items.push({
-                kind: 'collectionChild',
-                organizationId,
-                project: project,
-                workspace: workspace as Workspace,
-                children: child.children,
-                ancestors: child.ancestors,
-                doc: child.doc,
-                collapsed: child.collapsed,
-                hidden: child.hidden,
-                level: child.level,
-                pinned: child.pinned,
-              });
-              if (
-                models.requestGroup.isRequestGroupId(child.doc._id) &&
-                child.children?.length === 0 &&
-                !activeFilter
-              ) {
-                // If there is a request group with no children, add an empty folder node
-                items.push({
-                  kind: 'emptyFolder',
-                  organizationId,
-                  project,
-                  workspace: workspace as Workspace,
-                  requestGroup: child.doc as RequestGroup,
-                  doc: { _id: `empty-folder-${child.doc._id}`, name: '' },
-                  hidden: child.collapsed,
-                  level: child.level,
-                });
-              }
-            });
-
-            // Data not loaded yet for this workspace (still fetching) — don't show the "empty collection" placeholder
-            const isCollectionDataPending = pendingCollectionWorkspaceIds.has(workspaceId);
-            if (
-              collectionChildren.length === 0 &&
-              !shouldHideCollectionChildren &&
-              !activeFilter &&
-              !isCollectionDataPending
-            ) {
-              items.push({
-                kind: 'emptyCollection',
-                organizationId,
-                project: project,
-                workspace: workspace as Workspace,
-                doc: { _id: `empty-collection-${(workspace as Workspace)._id}`, name: '' },
-                hidden: false,
               });
             }
+          });
+
+          // Data not loaded yet for this workspace (still fetching) — don't show the "empty collection" placeholder
+          const isCollectionDataPending = pendingCollectionWorkspaceIds.has(workspaceId);
+          if (
+            collectionChildren.length === 0 &&
+            !shouldHideCollectionChildren &&
+            !activeFilter &&
+            !isCollectionDataPending
+          ) {
+            items.push({
+              kind: 'emptyCollection',
+              organizationId,
+              project: project,
+              workspace: workspace as Workspace,
+              doc: { _id: `empty-collection-${(workspace as Workspace)._id}`, name: '' },
+              hidden: false,
+            });
           }
         }
 
@@ -406,7 +366,7 @@ const ProjectNavigationSidebarInner = (
         if (activeFilter) {
           const projectMatchesFilter = project.name?.toLowerCase().includes(activeFilterLower);
           const hasVisibleWorkspace = items.some(
-            i => (i.kind === 'workspace' || i.kind === 'unsyncedWorkspace') && i.project._id === projectId && !i.hidden,
+            i => i.kind === 'workspace' && i.project._id === projectId && !i.hidden,
           );
           const shouldHideProject = !projectMatchesFilter && !hasVisibleWorkspace;
           items.find(i => i.kind === 'project' && i.doc._id === projectId)!.hidden = shouldHideProject;
@@ -436,7 +396,6 @@ const ProjectNavigationSidebarInner = (
     organizationWorkspaces,
     pendingCollectionWorkspaceIds,
     projectWorkspaceSortOrder,
-    unsyncedFilesByProjectId,
     workspaceMetas,
   ]);
 
@@ -1223,8 +1182,6 @@ const ProjectNavigationSidebarInner = (
                           apiSpec={collectionByWorkspaceIds.get(item.workspace._id)?.data.apiSpec}
                         />
                       )}
-
-                      {item.kind === 'unsyncedWorkspace' && <UnsyncedWorkspaceNode item={item} />}
 
                       {item.kind === 'emptyProject' ||
                       item.kind === 'emptyCollection' ||

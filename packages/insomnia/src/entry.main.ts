@@ -13,7 +13,6 @@ import { isMac } from 'insomnia-data/common';
 import { servicesNodeImpl } from 'insomnia-data/node';
 
 import { insomniaFetch, setFetchImplementation } from '~/common/insomnia-fetch';
-import { SyncIpcHandler } from '~/main/cloud-sync/sync-ipc-handler';
 import { mainDatabase } from '~/main/database.main';
 import { initElectronStorage } from '~/main/electron-storage';
 import { GitIpcHandler } from '~/main/git/git-ipc-handler';
@@ -113,7 +112,7 @@ app.on('ready', async () => {
   registerMcpHandlers();
   registerSecretStorageHandlers();
   registerElectronStorageHandlers();
-  registerAllIpcHandlers([new SyncIpcHandler(), new GitIpcHandler(), new FieldEncryptionIpcHandler()]);
+  registerAllIpcHandlers([new GitIpcHandler(), new FieldEncryptionIpcHandler()]);
 
   /**
    * There's no option that prevents Electron from fetching spellcheck dictionaries from Chromium's CDN and passing a non-resolving URL is the only known way to prevent it from fetching.

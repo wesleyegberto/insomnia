@@ -34,7 +34,6 @@ import { AlertModal } from './ui/components/modals/alert-modal';
 import { PromptModal } from './ui/components/modals/prompt-modal';
 import { WrapperModal } from './ui/components/modals/wrapper-modal';
 import { initializeSentry } from './ui/sentry';
-import { registerSyncMergeConflictListener } from './ui/utils/insomnia-sync';
 
 initializeSentry();
 
@@ -60,7 +59,6 @@ configureFetch(options => insomniaFetch({ ...options, onDeepLink: (uri: string) 
 configureV3ClientDefaults();
 
 await migrateFromLocalStorage();
-registerSyncMergeConflictListener();
 
 try {
   window.showAlert = options => showModal(AlertModal, options);

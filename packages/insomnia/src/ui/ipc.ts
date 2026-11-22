@@ -1,4 +1,3 @@
-import type { SyncIpcHandler } from '~/main/cloud-sync/sync-ipc-handler';
 import type { GitIpcHandler } from '~/main/git/git-ipc-handler';
 import type { FieldEncryptionIpcHandler } from '~/main/ipc/field-encryption';
 
@@ -20,8 +19,7 @@ function createIpcTrigger<T>(domain: string) {
   });
 }
 
-const sync = createIpcTrigger<SyncIpcHandler>('sync');
 const git = createIpcTrigger<GitIpcHandler>('git');
 const fieldEncryption = createIpcTrigger<FieldEncryptionIpcHandler>('fieldEncryption');
 
-export { fieldEncryption, git, sync };
+export { fieldEncryption, git };

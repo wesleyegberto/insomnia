@@ -151,7 +151,7 @@ const Component = () => {
                 )}
                 <Link
                   className="rounded-xs border border-solid border-(--hl-md) bg-(--color-surprise) px-3 py-2 text-sm text-(--color-font-surprise) transition-colors hover:bg-(--color-surprise)/90 hover:no-underline"
-                  to={window.localStorage.getItem('prefers-project-type') ? '/organization' : '/onboarding/migrate'}
+                  to="/organization"
                   onClick={() => window.localStorage.setItem(HAS_SEEN_ONBOARDING_KEY, 'true')}
                 >
                   Continue

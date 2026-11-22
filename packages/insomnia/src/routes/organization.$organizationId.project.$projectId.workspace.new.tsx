@@ -164,21 +164,9 @@ export async function clientAction({ request, params }: Route.ClientActionArgs) 
     // Create default env, cookie jar, and meta
     await services.environment.getOrCreateForParentId(workspace._id);
     await services.cookieJar.getOrCreateForParentId(workspace._id);
-    const workspaceMeta = await services.workspaceMeta.getOrCreateByParentId(workspace._id);
+    await services.workspaceMeta.getOrCreateByParentId(workspace._id);
 
     await database.flushChanges(flushId);
-
-    const { id } = await services.userSession.get();
-    if (
-      id &&
-      !workspaceMeta.gitRepositoryId &&
-      !models.project.isGitProject(project) &&
-      !models.project.isLocalProject(project)
-    ) {
-      await window.main.initializeWorkspaceBackendProject({
-        workspaceId: workspace._id,
-      });
-    }
 
     let event = AnalyticsEvent.documentCreate;
     let environmentType: string | undefined;
@@ -327,7 +315,7 @@ async function createMockServer(
     }
 
     await services.environment.getOrCreateForParentId(workspace._id);
-    const workspaceMeta = await services.workspaceMeta.getOrCreateByParentId(workspace._id);
+    await services.workspaceMeta.getOrCreateByParentId(workspace._id);
     const mockServer = await services.mockServer.getOrCreateForParentId(workspace._id, mockServerPatch);
 
     const mockServerUrl = `${href('/organization/:organizationId/project/:projectId/workspace/:workspaceId', {
@@ -389,13 +377,6 @@ async function createMockServer(
     await database.flushChanges(flushId);
 
     const generationDurationMs = Date.now() - generationStartTime;
-
-    const { id } = await services.userSession.get();
-    if (id && !workspaceMeta.gitRepositoryId) {
-      await window.main.initializeWorkspaceBackendProject({
-        workspaceId: workspace._id,
-      });
-    }
 
     window.main.trackAnalyticsEvent({
       event: AnalyticsEvent.mockCreate,

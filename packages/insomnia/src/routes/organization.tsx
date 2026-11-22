@@ -2,13 +2,12 @@ import type { Settings } from 'insomnia-data';
 import { models, services } from 'insomnia-data';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Link, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
-import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { Outlet, useNavigate, useParams } from 'react-router';
 import * as reactUse from 'react-use';
 
 import type { KonnectMigrationGroup } from '~/konnect/migrate-konnect-organization';
 import { detectKonnectOrgMigration } from '~/konnect/migrate-konnect-organization';
 import { useWorkspaceLoaderData } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId';
-import { useSyncOrganizationsAndProjectsActionFetcher } from '~/routes/organization.sync-organizations-and-projects';
 import { useUntrackedProjectsLoaderFetcher } from '~/routes/untracked-projects';
 import { AnalyticsEvent } from '~/ui/analytics';
 import { useEditorHistoryTabCleanup } from '~/ui/components/.client/codemirror/editor-history-cleanup';
@@ -31,15 +30,8 @@ import { useCurrentUser, useOrganizations } from '~/ui/hooks/use-account-server-
 import { useCloseConnection } from '~/ui/hooks/use-close-connection';
 import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
 import { refreshKonnectAccess } from '~/ui/organization-utils';
-import type { AsyncTask } from '~/ui/utils/router';
 
-interface IndicatorProps {
-  asyncTaskStatus: 'error' | 'idle' | 'loading' | 'submitting';
-  settings: Settings;
-  sync: () => void;
-}
-
-const NetworkAndSyncIndicator = ({ asyncTaskStatus, settings, sync }: IndicatorProps) => {
+const NetworkIndicator = ({ settings }: { settings: Settings }) => {
   const [status, setStatus] = useState<'online' | 'offline'>('online');
 
   useEffect(() => {
@@ -55,61 +47,33 @@ const NetworkAndSyncIndicator = ({ asyncTaskStatus, settings, sync }: IndicatorP
   }, []);
 
   return (
-    <>
-      {/* The sync indicator only show when network status is online */}
-      {/* use for show sync organization and projects status(1. first enter app 2. switch organization) */}
-      {status === 'online' && asyncTaskStatus !== 'idle' ? (
-        <TooltipTrigger>
-          <Button
-            className="flex h-full items-center justify-center gap-1 px-4 py-1 text-xs text-(--color-font) ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
-            onPress={() => {
-              asyncTaskStatus === 'error' && sync();
-            }}
-          >
-            <Icon
-              icon={asyncTaskStatus !== 'error' ? 'spinner' : 'circle'}
-              className={`${asyncTaskStatus === 'error' ? 'text-(--color-danger)' : 'text-(--color-font)'} w-5 ${asyncTaskStatus !== 'error' ? 'animate-spin' : ''}`}
-            />
-            {asyncTaskStatus !== 'error' ? 'Syncing' : 'Sync error: click to retry'}
-          </Button>
-          <Tooltip
-            placement="top"
-            offset={8}
-            className="flex max-h-[85vh] min-w-max items-center gap-2 overflow-y-auto rounded-md border border-solid border-(--hl-sm) bg-(--color-bg) px-4 py-2 text-sm text-(--color-font) shadow-lg select-none focus:outline-hidden"
-          >
-            {asyncTaskStatus !== 'error' ? 'Syncing' : 'Sync error: click to retry'}
-          </Tooltip>
-        </TooltipTrigger>
-      ) : (
-        <TooltipTrigger>
-          <Button
-            className="flex h-full items-center justify-center gap-1 px-4 py-1 text-xs text-(--color-font) capitalize ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
-            onPress={() => {
-              if (settings.proxyEnabled) {
-                showSettingsModal({
-                  tab: 'proxy',
-                });
-              }
-            }}
-          >
-            <Icon icon="circle" className={status === 'online' ? 'text-(--color-success)' : 'text-(--color-danger)'} />{' '}
-            {status}
-            {status === 'online' && settings.proxyEnabled ? ' via proxy' : ''}
-          </Button>
-          <Tooltip
-            placement="top"
-            offset={8}
-            className="flex max-h-[85vh] min-w-max items-center gap-2 overflow-y-auto rounded-md border border-solid border-(--hl-sm) bg-(--color-bg) px-4 py-2 text-sm text-(--color-font) shadow-lg select-none focus:outline-hidden"
-          >
-            {status === 'online'
-              ? 'You have connectivity to the Internet' +
-                (settings.proxyEnabled ? ' via the configured proxy' : '') +
-                '.'
-              : 'You are offline. Connect to sync your data.'}
-          </Tooltip>
-        </TooltipTrigger>
-      )}
-    </>
+    <TooltipTrigger>
+      <Button
+        className="flex h-full items-center justify-center gap-1 px-4 py-1 text-xs text-(--color-font) capitalize ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
+        onPress={() => {
+          if (settings.proxyEnabled) {
+            showSettingsModal({
+              tab: 'proxy',
+            });
+          }
+        }}
+      >
+        <Icon icon="circle" className={status === 'online' ? 'text-(--color-success)' : 'text-(--color-danger)'} />{' '}
+        {status}
+        {status === 'online' && settings.proxyEnabled ? ' via proxy' : ''}
+      </Button>
+      <Tooltip
+        placement="top"
+        offset={8}
+        className="flex max-h-[85vh] min-w-max items-center gap-2 overflow-y-auto rounded-md border border-solid border-(--hl-sm) bg-(--color-bg) px-4 py-2 text-sm text-(--color-font) shadow-lg select-none focus:outline-hidden"
+      >
+        {status === 'online'
+          ? 'You have connectivity to the Internet' +
+            (settings.proxyEnabled ? ' via the configured proxy' : '') +
+            '.'
+          : 'You are offline.'}
+      </Tooltip>
+    </TooltipTrigger>
   );
 };
 
@@ -129,38 +93,11 @@ const Component = () => {
   const isScratchpadWorkspace =
     workspaceData?.activeWorkspace && models.workspace.isScratchpad(workspaceData.activeWorkspace);
   const untrackedProjectsFetcher = useUntrackedProjectsLoaderFetcher();
-  const { organizationId, projectId } = useParams() as {
+  const { organizationId } = useParams() as {
     organizationId: string;
     projectId?: string;
     workspaceId?: string;
   };
-
-  const location = useLocation();
-  const asyncTaskList = location.state?.asyncTaskList as AsyncTask[];
-
-  const syncOrgsAndProjectsFetcher = useSyncOrganizationsAndProjectsActionFetcher();
-
-  const asyncTaskStatus = syncOrgsAndProjectsFetcher.data?.error ? 'error' : syncOrgsAndProjectsFetcher.state;
-
-  const syncOrgsAndProjects = useCallback(() => {
-    const submit = syncOrgsAndProjectsFetcher.submit;
-
-    submit({
-      organizationId,
-      projectId: projectId || '',
-      asyncTaskList,
-    });
-  }, [asyncTaskList, organizationId, syncOrgsAndProjectsFetcher.submit, projectId]);
-
-  useEffect(() => {
-    // each route navigation will change history state, only submit this action when the asyncTaskList state is not empty
-    // currently we have 2 cases that will set the asyncTaskList state
-    // 1. first entry
-    // 2. when user switch to another organization
-    if (asyncTaskList?.length) {
-      syncOrgsAndProjects();
-    }
-  }, [organizationId, asyncTaskList, syncOrgsAndProjects]);
 
   useEffect(() => {
     const isIdleAndUninitialized = untrackedProjectsFetcher.state === 'idle' && !untrackedProjectsFetcher.data;
@@ -379,11 +316,7 @@ const Component = () => {
                     </div>
                     <div className="flex shrink grow basis-1/3 justify-end">
                       <div className="flex items-center gap-2">
-                        <NetworkAndSyncIndicator
-                          asyncTaskStatus={asyncTaskStatus}
-                          settings={settings}
-                          sync={syncOrgsAndProjects}
-                        />
+                        <NetworkIndicator settings={settings} />
 
                         <Link>
                           <a

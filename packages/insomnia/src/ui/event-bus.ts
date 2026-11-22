@@ -1,8 +1,6 @@
 type EventHandler = (...args: any[]) => void;
 
 export const OAUTH2_AUTHORIZATION_STATUS_CHANGE = 'OAUTH2_AUTHORIZATION_STATUS_CHANGE';
-// This event is emitted when remote cloud sync file is changed, including project, workspace creation, deletion and update.
-export const CLOUD_SYNC_FILE_CHANGE = 'CLOUD_SYNC_FILE_CHANGE';
 // Lets the Konnect settings modal start a sync without being handed a callback by whichever
 // sidebar variant happens to be rendered (they're mutually exclusive routes).
 export const KONNECT_SYNC_TRIGGER = 'KONNECT_SYNC_TRIGGER';
@@ -16,7 +14,6 @@ export const OPEN_ENVIRONMENTS_MODAL = 'OPEN_ENVIRONMENTS_MODAL';
 type UIEventType =
   | 'CLOSE_TAB'
   | 'CHANGE_ACTIVE_ENV'
-  | typeof CLOUD_SYNC_FILE_CHANGE
   | typeof OAUTH2_AUTHORIZATION_STATUS_CHANGE
   | typeof KONNECT_SYNC_TRIGGER
   | typeof OPEN_ENVIRONMENTS_MODAL
@@ -25,7 +22,6 @@ class EventBus {
   private events: Record<UIEventType, EventHandler[]> = {
     CLOSE_TAB: [],
     CHANGE_ACTIVE_ENV: [],
-    [CLOUD_SYNC_FILE_CHANGE]: [],
     [OAUTH2_AUTHORIZATION_STATUS_CHANGE]: [],
     [KONNECT_SYNC_TRIGGER]: [],
     [OPEN_ENVIRONMENTS_MODAL]: [],

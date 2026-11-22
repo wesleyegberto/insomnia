@@ -459,33 +459,6 @@ export const ProjectSettingsForm: FC<Props> = ({
             />
           </Form>
 
-          {showSwitchBanner && storageType === 'remote' && (
-            <Banner
-              type="info"
-              className={`${isLightTheme ? 'bg-[#EEEBFF]' : 'bg-[#292535]'}`}
-              title={
-                models.project.isGitProject(project!)
-                  ? 'Removing Git Sync connection'
-                  : 'Converting to Cloud Sync project'
-              }
-              message={
-                models.project.isGitProject(project!)
-                  ? 'Changing this project to a Cloud Sync project will remove the connection to your repo. This does not delete the project files on the remote repo.'
-                  : 'Anything added in the project will be securely synced to the Insomnia cloud and enables you to collaborate on projects with others. '
-              }
-              footer={
-                <LearnMoreLink
-                  href={`https://developer.konghq.com/insomnia/storage/${
-                    models.project.isGitProject(project!)
-                      ? '#what-happens-if-i-change-a-git-sync-project-into-a-cloud-sync-project'
-                      : '#can-i-change-a-local-vault-project-into-a-cloud-sync-project'
-                  }`}
-                >
-                  Learn more about changing project types
-                </LearnMoreLink>
-              }
-            />
-          )}
           {showSwitchBanner && storageType === 'local' && (
             <Banner
               type="info"

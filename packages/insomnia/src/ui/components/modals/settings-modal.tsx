@@ -44,7 +44,7 @@ type SettingsModalTabKey =
 
 export const SettingsModal = forwardRef<SettingsModalHandle, ModalProps>((props, ref) => {
   const [defaultTabKey, setDefaultTabKey] = useState('general');
-  const { userSession, settings } = useRootLoaderData()!;
+  const { settings } = useRootLoaderData()!;
   const modalRef = useRef<ModalHandle>(null);
   const [keyboardClosable, setKeyboardClosable] = useState(true);
   const { organizationId } = useParams() as { organizationId?: string };
@@ -55,10 +55,10 @@ export const SettingsModal = forwardRef<SettingsModalHandle, ModalProps>((props,
     const checkFeatures = async () => {
       const plugins = await pluginsBridge.getBundlePlugins();
       const aiPlugin = plugins.find(p => p.name === AI_PLUGIN_NAME);
-      setShouldShowAiSettingsTab(!!aiPlugin && !!userSession.id);
+      setShouldShowAiSettingsTab(!!aiPlugin);
     };
     checkFeatures();
-  }, [userSession.id, organizationId]);
+  }, [organizationId]);
 
   useImperativeHandle(
     ref,
@@ -87,7 +87,6 @@ export const SettingsModal = forwardRef<SettingsModalHandle, ModalProps>((props,
         {getProductName()} Preferences
         <span className="faint txt-sm">
           &nbsp;&nbsp;–&nbsp; v{getAppVersion()}
-          {userSession.id && userSession.email ? ` – ${userSession.email}` : null}
         </span>
       </ModalHeader>
       <ModalBody noScroll>
