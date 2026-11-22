@@ -1,4 +1,5 @@
 import type { IconName, IconPrefix } from '@fortawesome/fontawesome-svg-core';
+import { models } from 'insomnia-data';
 import { Button } from 'react-aria-components';
 import { href, useNavigate, useParams } from 'react-router';
 
@@ -51,7 +52,7 @@ const TutorialContent = ({ panel }: { panel?: string }) => {
   const selectedTutorial = scratchPadTutorialList.find(t => t.id === panel);
   const navigate = useNavigate();
   const handleSignUp = () => {
-    navigate(href('/auth/login'));
+    navigate(href('/organization/:organizationId', { organizationId: models.organization.LOCAL_ORGANIZATION_ID }));
   };
 
   if (!selectedTutorial) {
@@ -69,7 +70,7 @@ const TutorialContent = ({ panel }: { panel?: string }) => {
             onPress={handleSignUp}
             className="rounded-md bg-(--color-surprise) px-6 py-2 text-white transition-colors"
           >
-            Sign Up to create {selectedTutorial.name}
+            Open Personal organization to create {selectedTutorial.name}
           </Button>
         </div>
       </div>

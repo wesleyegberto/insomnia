@@ -1,9 +1,8 @@
-import { type CurrentPlan, type User } from 'insomnia-api';
 import type { Settings } from 'insomnia-data';
 import { models, services } from 'insomnia-data';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Link, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
-import { href, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import * as reactUse from 'react-use';
 
 import type { KonnectMigrationGroup } from '~/konnect/migrate-konnect-organization';
@@ -15,9 +14,6 @@ import { AnalyticsEvent } from '~/ui/analytics';
 import { useEditorHistoryTabCleanup } from '~/ui/components/.client/codemirror/editor-history-cleanup';
 import { CommandPalette } from '~/ui/components/command-palette';
 import { GitHubStarsButton } from '~/ui/components/github-stars-button';
-import { HeaderInviteButton } from '~/ui/components/header-invite-button';
-import { HeaderPlanIndicator } from '~/ui/components/header-plan-indicator';
-import { HeaderUserButton } from '~/ui/components/header-user-button';
 import { Hotkey } from '~/ui/components/hotkey';
 import { Icon } from '~/ui/components/icon';
 import { InsomniaLogo } from '~/ui/components/insomnia-icon';
@@ -25,7 +21,6 @@ import { useDocBodyKeyboardShortcuts } from '~/ui/components/keydown-binder';
 import { showModal } from '~/ui/components/modals';
 import { KonnectOrgMigrationModal } from '~/ui/components/modals/konnect-org-migration-modal';
 import { SettingsModal, showSettingsModal } from '~/ui/components/modals/settings-modal';
-import { PresentUsers } from '~/ui/components/present-users';
 import { KonnectMovedOnboarding } from '~/ui/components/project/konnect-moved-onboarding';
 import { OrganizationSelect } from '~/ui/components/project/organization-select';
 import { AppDataCacheProvider } from '~/ui/context/app/insomnia-app-data-context';
@@ -33,7 +28,7 @@ import { InsomniaEventStreamProvider } from '~/ui/context/app/insomnia-event-str
 import { SidebarContext } from '~/ui/context/app/insomnia-sidebar-context';
 import { InsomniaTabProvider } from '~/ui/context/app/insomnia-tab-context';
 import { RunnerProvider } from '~/ui/context/app/runner-context';
-import { useCurrentPlan, useCurrentUser, useOrganizations } from '~/ui/hooks/use-account-server-data';
+import { useCurrentUser, useOrganizations } from '~/ui/hooks/use-account-server-data';
 import { useCloseConnection } from '~/ui/hooks/use-close-connection';
 import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
 import { refreshKonnectAccess } from '~/ui/organization-utils';
@@ -119,61 +114,9 @@ const NetworkAndSyncIndicator = ({ asyncTaskStatus, settings, sync }: IndicatorP
   );
 };
 
-const ScratchPadAuthActions = () => (
-  <>
-    <NavLink
-      to={href('/auth/login')}
-      className="flex items-center justify-center gap-2 rounded-xs border border-solid border-(--hl-md) px-4 py-1 text-sm font-semibold text-(--color-font) ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
-    >
-      Login
-    </NavLink>
-    <NavLink
-      className="flex items-center justify-center gap-2 rounded-xs bg-(--color-surprise) px-4 py-1 text-sm font-semibold text-(--color-font-surprise) ring-1 ring-transparent transition-all focus:bg-[rgba(var(--color-surprise-rgb),0.9)] focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-[rgba(var(--color-surprise-rgb),0.8)]"
-      to={href('/auth/login')}
-    >
-      Sign up for free
-    </NavLink>
-  </>
-);
-
-const LoginUserActions = ({
-  organizationId,
-  isMinimal,
-  user,
-  currentPlan,
-}: {
-  organizationId: string;
-  isMinimal: boolean;
-  user: User;
-  currentPlan?: CurrentPlan;
-}) => {
-  // Collaboration is meaningless in an organization that only exists on this machine.
-  const isLocalOrganization = models.organization.isLocalOrganizationId(organizationId);
-  return (
-    <>
-      {!isLocalOrganization && (
-        <>
-          <PresentUsers />
-          <HeaderInviteButton
-            organizationId={organizationId}
-            className={
-              !isMinimal
-                ? 'border border-solid border-(--hl-md) bg-(--color-surprise) font-semibold text-(--color-font-surprise)'
-                : 'text-(--color-font)'
-            }
-          />
-        </>
-      )}
-      <HeaderPlanIndicator isMinimal={isMinimal} />
-      <HeaderUserButton user={user} currentPlan={currentPlan} isMinimal={isMinimal} />
-    </>
-  );
-};
-
 const Component = () => {
   const organizations = useOrganizations();
   const user = useCurrentUser();
-  const currentPlan = useCurrentPlan();
   const { settings, userSession } = useRootLoaderData()!;
   const [konnectMigrationGroups, setKonnectMigrationGroups] = useState<KonnectMigrationGroup[]>([]);
   // `konnectMigrationGroups` starts empty before `detectKonnectOrgMigration` below has resolved too,
@@ -328,8 +271,6 @@ const Component = () => {
                             window.main.trackAnalyticsEvent({ event: AnalyticsEvent.organizationSwitched });
                             navigate(`/organization/${id}`);
                           }}
-                          currentPlan={currentPlan}
-                          isScratchpadWorkspace={!!isScratchpadWorkspace}
                         />
                       </div>
                     )}
@@ -337,18 +278,7 @@ const Component = () => {
                     {!user ? <GitHubStarsButton /> : null}
                   </div>
                   <CommandPalette />
-                  <div className="flex min-w-min items-center justify-end gap-(--padding-sm) space-x-3 p-2">
-                    {user ? (
-                      <LoginUserActions
-                        organizationId={organizationId}
-                        isMinimal={false}
-                        user={user}
-                        currentPlan={currentPlan}
-                      />
-                    ) : (
-                      <ScratchPadAuthActions />
-                    )}
-                  </div>
+                  <div className="flex min-w-min items-center justify-end gap-(--padding-sm) space-x-3 p-2" />
                 </header>
                 <div className="overflow-hidden border-b border-(--hl-md) [grid-area:Content]">
                   <RunnerProvider>

@@ -1,8 +1,6 @@
-import { createTeamProject, isApiError, updateGitProjectCount } from 'insomnia-api';
 import { models, services } from 'insomnia-data';
 import { href, redirect } from 'react-router';
 
-import { isNotNullOrUndefined } from '~/common/misc';
 import { projectLock } from '~/common/project';
 import { invariant } from '~/common/utils/invariant';
 import { AnalyticsEvent } from '~/ui/analytics';
@@ -33,38 +31,12 @@ export interface CreateProjectData {
   openExistingDirectory?: string;
 }
 
-export const reportGitProjectCount = async (organizationId: string, sessionId: string, maxRetries = 3) => {
-  // Local-only organizations are not known to the backend, so there is nothing to report.
-  if (models.organization.isLocalOrganizationId(organizationId)) {
-    return;
-  }
-  const projects = await services.project.listByOrganizationIds(organizationId);
-  const gitRepositoryIds = projects.map(p => p.gitRepositoryId).filter(isNotNullOrUndefined);
-  const gitProjectsCount = gitRepositoryIds.length;
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      await updateGitProjectCount({
-        organizationId,
-        sessionId,
-        gitProjectsCount,
-      });
-      return;
-    } catch {
-      if (attempt < maxRetries) {
-        await new Promise(resolve => setTimeout(resolve, attempt * 1000));
-      }
-    }
-  }
-
-  console.warn('Report git project count failed');
-};
-
 const createProjectImpl = async (organizationId: string, newProjectData: CreateProjectData) => {
-  const user = await services.userSession.get();
-  const sessionId = user.id;
-  invariant(sessionId, 'User must be logged in to create a project');
+  invariant(newProjectData.storageType !== 'remote', 'Cloud projects are not supported in offline mode');
   invariant(
-    newProjectData.storageType === 'local' || !models.organization.isLocalOrganizationId(organizationId),
+    newProjectData.storageType === 'local' ||
+      models.organization.isOfflineOrganizationId(organizationId) ||
+      !models.organization.isLocalOrganizationId(organizationId),
     'Only local projects can be created in this organization',
   );
 
@@ -77,85 +49,48 @@ const createProjectImpl = async (organizationId: string, newProjectData: CreateP
     return project._id;
   }
 
-  if (newProjectData.storageType === 'git') {
-    if (newProjectData.connectRepositoryLater) {
-      const project = await services.project.create({
-        name: newProjectData.name,
-        parentId: organizationId,
-        gitRepositoryId: models.project.EMPTY_GIT_PROJECT_ID,
-      });
-      reportGitProjectCount(organizationId, sessionId);
-
-      return project._id;
-    }
-
-    // Adopt an existing local folder rather than cloning from a URL.
-    if (newProjectData.openExistingDirectory) {
-      const { projectId, errors } = await window.main.git.openGitRepo({
-        organizationId,
-        name: newProjectData.name,
-        directory: newProjectData.openExistingDirectory,
-        credentialsId: newProjectData.credentialsId,
-      });
-
-      if (errors) {
-        throw new Error(errors.join(', '));
-      }
-      reportGitProjectCount(organizationId, sessionId);
-
-      return projectId;
-    }
-
-    invariant(newProjectData.credentialsId, 'Credentials ID is required for Git project creation');
-    const { projectId, errors } = await window.main.git.cloneGitRepo({
-      organizationId,
-      uri: newProjectData.uri || '',
-      credentialsId: newProjectData.credentialsId,
+  if (newProjectData.connectRepositoryLater) {
+    const project = await services.project.create({
       name: newProjectData.name,
-      ref: newProjectData.ref || '',
-      selectedAuthorEmail: newProjectData.selectedAuthorEmail,
-      directory: newProjectData.directory,
+      parentId: organizationId,
+      gitRepositoryId: models.project.EMPTY_GIT_PROJECT_ID,
+    });
+
+    return project._id;
+  }
+
+  // Adopt an existing local folder rather than cloning from a URL.
+  if (newProjectData.openExistingDirectory) {
+    const { projectId, errors } = await window.main.git.openGitRepo({
+      organizationId,
+      name: newProjectData.name,
+      directory: newProjectData.openExistingDirectory,
+      credentialsId: newProjectData.credentialsId,
     });
 
     if (errors) {
       throw new Error(errors.join(', '));
     }
-    reportGitProjectCount(organizationId, sessionId);
 
     return projectId;
   }
 
-  try {
-    const newCloudProject = await createTeamProject({
-      sessionId,
-      organizationId,
-      name: newProjectData.name,
-    });
+  invariant(newProjectData.credentialsId, 'Credentials ID is required for Git project creation');
+  const { projectId, errors } = await window.main.git.cloneGitRepo({
+    organizationId,
+    uri: newProjectData.uri || '',
+    credentialsId: newProjectData.credentialsId,
+    name: newProjectData.name,
+    ref: newProjectData.ref || '',
+    selectedAuthorEmail: newProjectData.selectedAuthorEmail,
+    directory: newProjectData.directory,
+  });
 
-    const project = await services.project.create({
-      _id: newCloudProject.id,
-      name: newCloudProject.name,
-      remoteId: newCloudProject.id,
-      parentId: organizationId,
-    });
-
-    return project._id;
-  } catch (error: unknown) {
-    if (isApiError(error)) {
-      let errMessage = 'An unexpected error occurred while creating the project. Please try again.';
-
-      if (error.name === 'FORBIDDEN') {
-        errMessage = 'You do not have permission to create a cloud project in this organization.';
-      } else if (error.name === 'NEEDS_TO_UPGRADE') {
-        errMessage = 'Upgrade your account in order to create new Cloud Projects.';
-      } else if (error.name === 'PROJECT_STORAGE_RESTRICTION') {
-        errMessage = error.message ?? 'The owner of the organization allows only Local Vault project creation.';
-      }
-      throw new Error(errMessage);
-    }
-
-    throw error;
+  if (errors) {
+    throw new Error(errors.join(', '));
   }
+
+  return projectId;
 };
 
 export const createProject = async (organizationId: string, newProjectData: CreateProjectData) => {

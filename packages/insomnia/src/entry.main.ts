@@ -383,6 +383,32 @@ async function _createModelInstances() {
   } catch (err) {
     console.warn('[main] Failed to create default project. It probably already exists', err);
   }
+
+  await _migrateProjectsToLocalOrganization();
+}
+
+/**
+ * Offline-only build: projects created under cloud organizations (from a previous signed-in session)
+ * would be unreachable, so re-parent them into the local organization and detach them from cloud sync.
+ */
+async function _migrateProjectsToLocalOrganization() {
+  try {
+    const projects = await services.project.list({
+      parentId: {
+        $nin: [models.organization.SCRATCHPAD_ORGANIZATION_ID, models.organization.LOCAL_ORGANIZATION_ID],
+      },
+    });
+
+    for (const project of projects) {
+      console.log(`[main] Moving project ${project._id} to the local organization`);
+      await services.project.update(project, {
+        parentId: models.organization.LOCAL_ORGANIZATION_ID,
+        remoteId: null,
+      });
+    }
+  } catch (err) {
+    console.warn('[main] Failed to migrate projects to the local organization', err);
+  }
 }
 
 function getOperatingSystem(): string {

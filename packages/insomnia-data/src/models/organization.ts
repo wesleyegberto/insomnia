@@ -12,9 +12,16 @@ export const getKonnectOrganizationId = (accountId: string) => `${KONNECT_ORGANI
 export const isKonnectOrganizationId = (organizationId: string) =>
   organizationId.startsWith(KONNECT_ORGANIZATION_ID_PREFIX);
 
+// Offline-only build: every project lives in this on-disk organization, no account required.
+export const LOCAL_ORGANIZATION_ID = 'org_local';
+export const LOCAL_ORGANIZATION_NAME = 'Personal';
+export const isOfflineOrganizationId = (organizationId: string) => organizationId === LOCAL_ORGANIZATION_ID;
+
 /** Organizations that exist only on this machine and must never be used for organization-scoped API calls. */
 export const isLocalOrganizationId = (organizationId: string) =>
-  isScratchpadOrganizationId(organizationId) || isKonnectOrganizationId(organizationId);
+  isScratchpadOrganizationId(organizationId) ||
+  isKonnectOrganizationId(organizationId) ||
+  isOfflineOrganizationId(organizationId);
 
 /** True when the organization admin enforces hiding confidential values in Preview/Console. */
 export const isHideSecretValuesEnforcedByOrganization = (features: FeatureList | null | undefined) =>
@@ -23,6 +30,20 @@ export const isHideSecretValuesEnforcedByOrganization = (features: FeatureList |
 export const buildKonnectOrganization = (accountId: string): Organization => ({
   id: getKonnectOrganizationId(accountId),
   name: KONNECT_ORGANIZATION_NAME,
+  picture: null,
+  owner_first_name: null,
+  owner_last_name: null,
+  owner_email: null,
+  total_members: 1,
+  total_invites: 0,
+  total_admins: 1,
+  is_owner: true,
+  can_leave: false,
+});
+
+export const buildLocalOrganization = (): Organization => ({
+  id: LOCAL_ORGANIZATION_ID,
+  name: LOCAL_ORGANIZATION_NAME,
   picture: null,
   owner_first_name: null,
   owner_last_name: null,

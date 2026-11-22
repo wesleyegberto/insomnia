@@ -1,3 +1,4 @@
+import { models } from 'insomnia-data';
 import { useMemo, useState } from 'react';
 import { Button, GridList, GridListItem } from 'react-aria-components';
 import { href, useNavigate, useParams } from 'react-router';
@@ -59,7 +60,7 @@ export const ScratchPadTutorialPanel = () => {
 
   const navigate = useNavigate();
   const handleSignUp = () => {
-    navigate(href('/auth/login'));
+    navigate(href('/organization/:organizationId', { organizationId: models.organization.LOCAL_ORGANIZATION_ID }));
   };
 
   const showSignUpTip = useMemo(
@@ -83,14 +84,14 @@ export const ScratchPadTutorialPanel = () => {
               </Button>
             </div>
             <p className="mb-4 text-sm text-(--color-font-secondary)">
-              Create multiple API collections, MCP clients, manage projects, and collaborate with your team.
+              Create multiple API collections, MCP clients and manage projects, all stored on this machine.
             </p>
             <div className="flex items-center gap-2">
               <Button
                 onPress={handleSignUp}
                 className="rounded-md bg-(--color-surprise) px-4 py-2 text-sm font-medium text-white transition-colors"
               >
-                Sign up for free
+                Open Personal organization
               </Button>
               <Button
                 onPress={handleNotRightNow}

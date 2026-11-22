@@ -1,44 +1,35 @@
 import * as srp from '@getinsomnia/srp-js';
-import { createVault, resetVault, verifyVaultA, verifyVaultM1 } from 'insomnia-api';
 import type { UserSession } from 'insomnia-data';
 import { services } from 'insomnia-data';
 
-import { base64encode, saveVaultKeyIfNecessary } from '~/common/utils/vault';
+import { base64decode, base64encode, saveVaultKeyIfNecessary } from '~/common/utils/vault';
 
-const { Buffer, Client, generateAES256Key, getRandomHex, params, srpGenKey } = srp;
+const { generateAES256Key, getRandomHex } = srp;
 
-export const vaultKeyParams = params[2048];
+// Offline-only: there is no account, so local vault keys are stored under a fixed identifier.
+export const OFFLINE_VAULT_ACCOUNT_ID = 'offline';
+
 export const saveVaultKey = async (accountId: string, vaultKey: string) => {
   // save encrypted vault key and vault salt to session
   const encryptedVaultKey = await window.main.secretStorage.encryptString(vaultKey);
   await services.userSession.update({ vaultKey: encryptedVaultKey });
 
-  await saveVaultKeyIfNecessary(accountId, vaultKey);
+  await saveVaultKeyIfNecessary(accountId || OFFLINE_VAULT_ACCOUNT_ID, vaultKey);
 };
 
-export const createVaultKey = async (type: 'create' | 'reset' = 'create') => {
+/**
+ * Generates a new vault key locally. The key never leaves this machine: there is no server-side
+ * verifier in offline mode, so `create` and `reset` behave the same.
+ */
+export const createVaultKey = async (_type: 'create' | 'reset' = 'create') => {
   const userSession = await services.userSession.get();
-  const { accountId, id: sessionId } = userSession;
+  const { accountId } = userSession;
 
   const vaultSalt = await getRandomHex();
   const newVaultKey = await generateAES256Key();
   const base64encodedVaultKey = base64encode(JSON.stringify(newVaultKey));
 
   try {
-    // Compute the verifier
-    const verifier = srp
-      .computeVerifier(
-        vaultKeyParams,
-        Buffer.from(vaultSalt, 'hex'),
-        Buffer.from(accountId, 'utf8'),
-        Buffer.from(base64encodedVaultKey, 'base64'),
-      )
-      .toString('hex');
-    // send or reset saltAuth & verifier to server
-    await (type === 'create'
-      ? createVault({ sessionId, salt: vaultSalt, verifier })
-      : resetVault({ sessionId, salt: vaultSalt, verifier }));
-
     // save encrypted vault key and vault salt to session
     await services.userSession.update({ vaultSalt: vaultSalt });
     await saveVaultKey(accountId, base64encodedVaultKey);
@@ -50,36 +41,14 @@ export const createVaultKey = async (type: 'create' | 'reset' = 'create') => {
   }
 };
 
-export const validateVaultKey = async (session: UserSession, vaultKey: string, vaultSalt: string) => {
-  const { id: sessionId, accountId } = session;
-  const secret1 = await srpGenKey();
-  const srpClient = new Client(
-    vaultKeyParams,
-    Buffer.from(vaultSalt, 'hex'),
-    Buffer.from(accountId, 'utf8'),
-    Buffer.from(vaultKey, 'base64'),
-    Buffer.from(secret1, 'hex'),
-  );
-  try {
-    // ~~~~~~~~~~~~~~~~~~~~~ //
-    // Compute and Submit A  //
-    // ~~~~~~~~~~~~~~~~~~~~~ //
-    const srpA = srpClient.computeA().toString('hex');
-    const { sessionStarterId, srpB } = await verifyVaultA({ sessionId, srpA });
-    // ~~~~~~~~~~~~~~~~~~~~~ //
-    // Compute and Submit M1 //
-    // ~~~~~~~~~~~~~~~~~~~~~ //
-    srpClient.setB(Buffer.from(srpB, 'hex'));
-    const srpM1 = srpClient.computeM1().toString('hex');
-    const { srpM2 } = await verifyVaultM1({ sessionId, srpM1, sessionStarterId });
-    // ~~~~~~~~~~~~~~~~~~~~~~~~~ //
-    // Verify Server Identity M2 //
-    // ~~~~~~~~~~~~~~~~~~~~~~~~~ //
-    srpClient.checkM2(Buffer.from(srpM2, 'hex'));
-    const srpK = srpClient.computeK().toString('hex');
-    return srpK;
-  } catch (error) {
-    console.error(error);
-    return false;
+/**
+ * Offline validation: without a server to run the SRP handshake against, a vault key is accepted
+ * when it decodes to an AES JSON Web Key.
+ */
+export const validateVaultKey = async (_session: UserSession, vaultKey: string, _vaultSalt: string) => {
+  const decoded = base64decode(vaultKey, true) as Partial<JsonWebKey> | string;
+  if (typeof decoded === 'object' && decoded !== null && decoded.kty === 'oct' && typeof decoded.k === 'string') {
+    return vaultKey;
   }
+  return false;
 };

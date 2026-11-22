@@ -5,14 +5,13 @@ import * as reactUse from 'react-use';
 import { getProductName } from '~/common/constants';
 import { decryptVaultKeyFromSession, deleteVaultKeyFromStorage, saveVaultKeyIfNecessary } from '~/common/utils/vault';
 import { useCreateVaultKeyFetcher } from '~/routes/auth.create-vault-key';
-import { useUpdateVaultSaltFetcher } from '~/routes/auth.update-vault-salt';
 import { CopyButton } from '~/ui/components/base/copy-button';
 import { HelpTooltip } from '~/ui/components/help-tooltip';
 import { Icon } from '~/ui/components/icon';
-import { showError, showModal } from '~/ui/components/modals';
-import { AskModal } from '~/ui/components/modals/ask-modal';
+import { showError } from '~/ui/components/modals';
 import { InputVaultKeyModal } from '~/ui/components/modals/input-vault-key-modal';
 import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
+import { OFFLINE_VAULT_ACCOUNT_ID } from '~/ui/vault-key.client';
 
 import { BooleanSetting } from './boolean-setting';
 
@@ -78,9 +77,9 @@ export const VaultKeyPanel = () => {
   const [isGenerating, setGenerating] = useState(false);
   const [vaultKeyValue, setVaultKeyValue] = useState('');
   const [showInputVaultKeyModal, setShowModal] = useState(false);
-  const { accountId, vaultKey, vaultSalt } = userSession;
+  const { vaultKey, vaultSalt } = userSession;
+  const accountId = userSession.accountId || OFFLINE_VAULT_ACCOUNT_ID;
   const createVaultKeyFetcher = useCreateVaultKeyFetcher();
-  const updateVaultSaltFetcher = useUpdateVaultSaltFetcher();
   const vaultSaltExists = typeof vaultSalt === 'string' && vaultSalt.length > 0;
   const vaultKeyExists = typeof vaultKey === 'string' && vaultKey.length > 0;
 
@@ -108,24 +107,11 @@ export const VaultKeyPanel = () => {
   useEffect(() => {
     if (createVaultKeyFetcher.data && createVaultKeyFetcher.data.error && createVaultKeyFetcher.state === 'idle') {
       setGenerating(false);
-      // user has created vault key in another device;
-      if (createVaultKeyFetcher.data.error.toLowerCase().includes('conflict')) {
-        // get vault salt from server
-        updateVaultSaltFetcher.submit();
-        showModal(AskModal, {
-          title: 'Vault Key Already Exists',
-          message: 'You have generated the vault key in other device. Please input your vault key',
-          yesText: 'OK',
-          noText: 'Cancel',
-        });
-      } else {
-        showError({
-          title: 'Can not generate vault key',
-          message: createVaultKeyFetcher.data.error,
-        });
-      }
+      showError({
+        title: 'Can not generate vault key',
+        message: createVaultKeyFetcher.data.error,
+      });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- vaultSaltFetcher should only be triggered once
   }, [createVaultKeyFetcher.data, createVaultKeyFetcher.state]);
 
   const generateVaultKey = async () => {

@@ -14,7 +14,6 @@ import { ErrorModal } from './components/modals/error-modal';
 import { FieldEncryptionIssueModal } from './components/modals/field-encryption-issue-modal';
 import { GenerateCodeModal } from './components/modals/generate-code-modal';
 import { GitProjectStagingModal } from './components/modals/git-project-staging-modal';
-import { LogoutModal } from './components/modals/logout-modal';
 import { NunjucksModal } from './components/modals/nunjucks-modal';
 import { PromptModal } from './components/modals/prompt-modal';
 import { RequestRenderErrorModal } from './components/modals/request-render-error-modal';
@@ -68,8 +67,6 @@ const Modals = () => {
         <GitProjectStagingModal ref={instance => registerModal(instance, 'GitProjectStagingModal')} />
 
         <UpgradeModal ref={instance => registerModal(instance, 'UpgradeModal')} />
-
-        <LogoutModal ref={instance => registerModal(instance, 'LogoutModal')} />
 
         <OAuthAuthorizationStatusModal />
 

@@ -22,7 +22,8 @@ export async function fetchAndCacheOrganizationStorageRule(
     return {
       enableCloudSync: false,
       enableLocalVault: true,
-      enableGitSync: false,
+      // Offline organization stores everything on disk, Git projects included.
+      enableGitSync: models.organization.isOfflineOrganizationId(organizationId),
       isOverridden: false,
     };
   }

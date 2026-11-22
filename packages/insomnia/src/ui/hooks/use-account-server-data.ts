@@ -1,4 +1,5 @@
 import type { CurrentPlan, Organization, User } from 'insomnia-api';
+import { models } from 'insomnia-data';
 import { useCallback } from 'react';
 
 import {
@@ -60,12 +61,17 @@ function useAccountServerData<TData>(select: (data: OrganizationData) => TData):
   return data;
 }
 
-/** The current account's organizations, with the local-only Konnect organization prepended when visible. */
+/** The local offline organization, the local-only Konnect organization when visible, then the account's organizations. */
+const localOrganization = models.organization.buildLocalOrganization();
+
 export function useOrganizations(): Organization[] {
   const { userSession } = useRootLoaderData()!;
   const organizations = useAccountServerData(selectOrganizations) ?? [];
   const konnectOrganization = useKonnectOrganization(userSession.accountId);
-  return konnectOrganization ? [konnectOrganization, ...organizations] : organizations;
+  // Offline-only: the on-disk organization is always available, no account required.
+  return konnectOrganization
+    ? [localOrganization, konnectOrganization, ...organizations]
+    : [localOrganization, ...organizations];
 }
 
 /** The signed-in user, or undefined when logged out / not yet loaded. */
