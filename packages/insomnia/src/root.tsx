@@ -356,12 +356,6 @@ const Root = () => {
   const latestInSubmission = useLatest(ifInSubmission);
 
   useEffect(() => {
-    const unsubLoggedIn = window.main.on('loggedIn', () => {
-      if (!latestInSubmission.current) {
-        // Offline-only: there is no login page, always return to the local organization.
-        navigate(href('/organization'));
-      }
-    });
     const unsubGitDbSynced = window.main.on('git.db-synced', () => {
       if (!latestInSubmission.current) {
         revalidate();
@@ -393,7 +387,6 @@ const Root = () => {
       });
     });
     return () => {
-      unsubLoggedIn();
       unsubGitDbSynced();
       unsubClearResponseHistory();
     };

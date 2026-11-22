@@ -223,7 +223,6 @@ const appendToTimeline = async (_: unknown, options: { timelinePath: string; dat
 
 export interface RendererToMainBridgeAPI {
   runTests: (src: string) => Promise<TestResults>;
-  loginStateChange: (isLoggedIn: boolean) => void;
   openInBrowser: (url: string) => void;
   restart: () => void;
   halfSecondAfterAppStart: () => void;
@@ -424,13 +423,6 @@ export function registerMainHandlers() {
   });
   ipcMainHandle('multipartBufferToArray', async (_, options) => {
     return multipartBufferToArray(options);
-  });
-  ipcMainOn('loginStateChange', async (event, isLoggedIn: boolean) => {
-    BrowserWindow.getAllWindows().forEach(w => {
-      if (w.webContents !== event.sender) {
-        w.webContents.send('loggedIn', isLoggedIn);
-      }
-    });
   });
   ipcMainHandle('backup', async () => {
     return backup();

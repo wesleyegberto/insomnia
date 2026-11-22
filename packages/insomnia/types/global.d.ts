@@ -11,7 +11,6 @@ type RendererEnv = {
   INSOMNIA_GITLAB_API_URL: string | undefined;
   PLAYWRIGHT_TEST: string | undefined;
   INSOMNIA_SKIP_ONBOARDING: string | undefined;
-  INSOMNIA_SESSION: string | undefined;
   INSOMNIA_SECRET_KEY: string | undefined;
   INSOMNIA_PUBLIC_KEY: string | undefined;
   INSOMNIA_VAULT_SALT: string | undefined;

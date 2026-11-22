@@ -224,7 +224,6 @@ const main: Window['main'] = {
   completeExecutionStep: options => ipcRenderer.send('completeExecutionStep', options),
   updateLatestStepName: options => ipcRenderer.send('updateLatestStepName', options),
   getExecution: options => invokeWithNormalizedError('getExecution', options),
-  loginStateChange: options => ipcRenderer.send('loginStateChange', options),
   restart: () => ipcRenderer.send('restart'),
   openInBrowser: options => ipcRenderer.send('openInBrowser', options),
   openDeepLink: options => ipcRenderer.send('openDeepLink', options),
@@ -463,7 +462,6 @@ const env: Window['env'] = {
   PLAYWRIGHT_TEST: process.env.PLAYWRIGHT_TEST,
   // E2E fixtures: pre-seed auth state so tests bypass login/key-derivation UI
   INSOMNIA_SKIP_ONBOARDING: process.env.INSOMNIA_SKIP_ONBOARDING,
-  INSOMNIA_SESSION: process.env.INSOMNIA_SESSION,
   INSOMNIA_SECRET_KEY: process.env.INSOMNIA_SECRET_KEY,
   INSOMNIA_PUBLIC_KEY: process.env.INSOMNIA_PUBLIC_KEY,
   // E2E vault fixtures: pre-seed deterministic salt/key/SRP secret

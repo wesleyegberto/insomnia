@@ -7,12 +7,13 @@ import { startTransition, StrictMode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { HydratedRouter } from 'react-router/dom';
 
+import { setVaultSessionData } from '~/common/account/session';
 import { insomniaFetch } from '~/common/insomnia-fetch';
 import { setTemplatingDbAuthToken } from '~/common/templating/liquid-extension-worker';
 import { migrateKonnectProjectsIfUnambiguous } from '~/konnect/migrate-konnect-organization';
 import { initRuntime } from '~/runtimes';
 import { rendererRuntime } from '~/runtimes/runtime.renderer';
-import { migrateFromLocalStorage, type SessionData, setSessionData, setVaultSessionData } from '~/ui/account/session';
+import { migrateFromLocalStorage } from '~/ui/account/session';
 import { database as clientDatabase } from '~/ui/database.client';
 import { refreshKonnectAccess } from '~/ui/organization-utils';
 import { applyColorScheme } from '~/ui/plugins/misc';
@@ -22,7 +23,6 @@ import { getInitialEntry } from '~/ui/utils/router';
 
 import { configureV3ClientDefaults } from './common/configure-v3-client';
 import {
-  getInsomniaSession,
   getInsomniaVaultKey,
   getInsomniaVaultSalt,
   getSkipOnboarding,
@@ -79,7 +79,6 @@ try {
   const skipOnboarding = getSkipOnboarding();
   if (skipOnboarding) {
     window.localStorage.setItem(HAS_SEEN_ONBOARDING_KEY, skipOnboarding.toString());
-    window.localStorage.setItem('hasUserLoggedInBefore', skipOnboarding.toString());
   }
 } catch (e) {
   console.log('[onboarding] Failed to parse session data', e);
@@ -118,28 +117,14 @@ window.addEventListener(
   true, // Use capture phase to intercept before other listeners
 );
 
-// Check if there is a Session provided by an env variable and use this
-const insomniaSession = getInsomniaSession();
+// Check if a vault key is provided by an env variable (used by automated tests) and use it
 const insomniaVaultKey = getInsomniaVaultKey() || '';
 const insomniaVaultSalt = getInsomniaVaultSalt() || '';
-if (insomniaSession) {
+if (insomniaVaultSalt || insomniaVaultKey) {
   try {
-    const session = JSON.parse(insomniaSession) as SessionData;
-    await setSessionData(
-      session.id,
-      session.accountId,
-      session.firstName,
-      session.lastName,
-      session.email,
-      session.symmetricKey,
-      session.publicKey,
-      session.encPrivateKey,
-    );
-    if (insomniaVaultSalt || insomniaVaultKey) {
-      await setVaultSessionData(insomniaVaultSalt, insomniaVaultKey);
-    }
+    await setVaultSessionData(insomniaVaultSalt, insomniaVaultKey);
   } catch (e) {
-    console.log('[init] Failed to parse session data', e);
+    console.log('[init] Failed to set vault session data', e);
   }
 }
 
