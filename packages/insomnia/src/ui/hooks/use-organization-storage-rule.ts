@@ -1,4 +1,4 @@
-import type { StorageRules } from 'insomnia-api';
+import type { StorageRules } from 'insomnia-data';
 import { useCallback } from 'react';
 import { useParams } from 'react-router';
 

@@ -1,4 +1,4 @@
-import type { StorageRules } from 'insomnia-api';
+import type { StorageRules } from 'insomnia-data';
 import type { GitCredentials } from 'insomnia-data';
 import type { FC } from 'react';
 import React, { useEffect, useId, useRef, useState } from 'react';

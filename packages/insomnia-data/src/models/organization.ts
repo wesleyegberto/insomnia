@@ -1,4 +1,51 @@
-import type { FeatureList, Organization, PersonalPlanType } from 'insomnia-api';
+/** An organization the projects live under. Offline-only build: only local organizations exist. */
+export interface Organization {
+  id: string;
+  name: string;
+  picture: string | null;
+  owner_first_name: string | null;
+  owner_last_name: string | null;
+  owner_email: string | null;
+  total_members: number;
+  total_invites: number;
+  total_admins: number;
+  is_owner: boolean | null;
+  can_leave: boolean | null;
+}
+
+export interface FeatureStatus {
+  enabled: boolean;
+  reason?: string;
+}
+
+export interface FeatureList {
+  bulkImport: FeatureStatus;
+  gitSync: FeatureStatus;
+  orgBasicRbac: FeatureStatus;
+  aiMockServers: FeatureStatus;
+  aiCommitMessages: FeatureStatus;
+  aiMcpClient: FeatureStatus;
+  // enabled: true means the organization enforces hiding confidential values in Preview/Console,
+  // regardless of the user's own setting.
+  hideSecretValuesInPreviewAndConsole?: FeatureStatus;
+}
+
+export interface Billing {
+  // If true, the user has paid for the current period
+  isActive: boolean;
+  expirationWarningMessage: string;
+  expirationErrorMessage: string;
+  accessDenied: boolean;
+}
+
+export interface StorageRules {
+  enableCloudSync: boolean;
+  enableLocalVault: boolean;
+  enableGitSync: boolean;
+  isOverridden: boolean;
+}
+
+export type PersonalPlanType = 'free' | 'individual' | 'team' | 'enterprise' | 'enterprise-member';
 
 export const SCRATCHPAD_ORGANIZATION_ID = 'org_scratchpad';
 export const isScratchpadOrganizationId = (organizationId: string) => organizationId === SCRATCHPAD_ORGANIZATION_ID;

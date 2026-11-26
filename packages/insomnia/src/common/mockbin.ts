@@ -1,6 +1,8 @@
 import type * as Har from 'har-format';
 
-import { fetch } from './fetch';
+import { insomniaFetch } from './insomnia-fetch';
+
+// Mockbin endpoints used by mock servers (self-hosted or the Insomnia cloud mock service).
 
 export interface MockbinLogOutput {
   log: {
@@ -30,7 +32,7 @@ export const fetchMockbinLogs = ({
   sessionId: string;
   mockbinUrl: string;
 }) => {
-  return fetch<MockbinLogOutput>({
+  return insomniaFetch<MockbinLogOutput>({
     origin: mockbinUrl,
     method: 'GET',
     path: `/bin/log/${compoundId}`,
@@ -56,7 +58,7 @@ export const upsertMockbin = ({
   method: string;
   data: Har.Response;
 }) => {
-  return fetch<string>({
+  return insomniaFetch<string>({
     origin: mockbinUrl,
     path: `/bin/upsert/${compoundId}`,
     method: 'PUT',

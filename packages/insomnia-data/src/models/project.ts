@@ -1,7 +1,7 @@
-import type { StorageRules } from 'insomnia-api';
 import { generateId } from 'insomnia-data/common';
 
 import type { BaseModel } from './base-types';
+import type { StorageRules } from './organization';
 
 export const name = 'Project';
 export const type = 'Project';

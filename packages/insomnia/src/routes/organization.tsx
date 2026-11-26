@@ -1,5 +1,5 @@
 import type { Settings } from 'insomnia-data';
-import { models, services } from 'insomnia-data';
+import { models } from 'insomnia-data';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Link, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { href, Outlet, useNavigate, useParams } from 'react-router';
@@ -98,17 +98,6 @@ const Component = () => {
       untrackedProjectsFetcher.load();
     }
   }, [organizationId, untrackedProjectsFetcher]);
-
-  // Clear the organization features cache (kept in the main process) on an actual organization
-  // switch, so the next render/send fetches the new organization's enforced settings fresh.
-  const previousOrganizationId = reactUse.usePrevious(organizationId);
-  useEffect(() => {
-    // No previous organization means first entry, not a switch.
-    if (!previousOrganizationId || previousOrganizationId === organizationId) {
-      return;
-    }
-    services.organization.clearFeaturesCache();
-  }, [organizationId, previousOrganizationId]);
 
   const untrackedProjects = untrackedProjectsFetcher.data?.untrackedProjects || [];
   const untrackedWorkspaces = untrackedProjectsFetcher.data?.untrackedWorkspaces || [];

@@ -1,5 +1,4 @@
 import type * as Har from 'har-format';
-import { isApiError, upsertMockbin } from 'insomnia-api';
 import type { MockRoute, MockServer, Request, RequestHeader, Response } from 'insomnia-data';
 import { models, services } from 'insomnia-data';
 import { RESPONSE_CODE_REASONS } from 'insomnia-data/common';
@@ -18,6 +17,8 @@ import {
   getMockServiceURL,
 } from '~/common/constants';
 import { database as db } from '~/common/database';
+import { isApiError } from '~/common/insomnia-fetch';
+import { upsertMockbin } from '~/common/mockbin';
 import { invariant } from '~/common/utils/invariant';
 import { utf8ByteLength } from '~/common/utils/utf8-bytes';
 import { useRequestNewMockSendActionFetcher } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId.debug.request.new-mock-send';

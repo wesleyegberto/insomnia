@@ -90,6 +90,14 @@ export type {
   KonnectDeploymentType,
 } from './project';
 export type { ProjectLintRuleset } from './project-lint-ruleset';
+export type {
+  Billing,
+  FeatureList,
+  FeatureStatus,
+  Organization,
+  PersonalPlanType,
+  StorageRules,
+} from './organization';
 export type { Settings, ThemeSettings } from './settings';
 export type { Stats } from './stats';
 export type { UserSession, AESMessage } from './user-session';

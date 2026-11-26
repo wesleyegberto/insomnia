@@ -13,11 +13,6 @@ import tseslint from 'typescript-eslint';
 
 const rendererBuiltinSpecifiers = [...builtinModules, ...builtinModules.map(moduleName => `node:${moduleName}`)];
 const generalRestrictedImportPatterns = [
-  // Shouldn't import packages by relative path
-  {
-    group: ['**/*/insomnia-api/**'],
-    message: "Please use 'insomnia-api' instead of relative paths",
-  },
   // Block relative paths to insomnia-data
   {
     group: ['./**/insomnia-data', './**/insomnia-data/**', '../**/insomnia-data', '../**/insomnia-data/**'],

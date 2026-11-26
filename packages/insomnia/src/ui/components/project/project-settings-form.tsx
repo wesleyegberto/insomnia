@@ -1,4 +1,4 @@
-import type { StorageRules } from 'insomnia-api';
+import type { StorageRules } from 'insomnia-data';
 import type { GitCredentials, GitRepository, Project, ProviderEmail } from 'insomnia-data';
 import { models } from 'insomnia-data';
 import { platform } from 'insomnia-data/common';

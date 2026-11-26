@@ -1,5 +1,5 @@
 import type { IconName, IconProp } from '@fortawesome/fontawesome-svg-core';
-import type { StorageRules } from 'insomnia-api';
+import type { StorageRules } from 'insomnia-data';
 import type { GitRepository, Project, WorkspaceScope } from 'insomnia-data';
 import { models, services } from 'insomnia-data';
 import React, { type FC, Fragment, useState } from 'react';

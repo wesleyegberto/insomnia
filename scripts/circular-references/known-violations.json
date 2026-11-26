@@ -20,7 +20,6 @@
     "packages/insomnia/src/ui/components/templating/external-vault/external-vault-form.tsx -> packages/insomnia/src/ui/components/templating/tag-editor-arg-sub-form.tsx",
     "packages/insomnia/src/ui/components/viewers/response-multipart-viewer.tsx -> packages/insomnia/src/ui/components/viewers/response-viewer.tsx"
   ],
-  "insomnia-api": [],
   "insomnia-data": [],
   "insomnia-inso": [],
   "insomnia-scripting-environment": [],

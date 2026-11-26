@@ -1,10 +1,10 @@
-import { upsertMockbin } from 'insomnia-api';
 import type { MockRoute, MockServer, WorkspaceScope } from 'insomnia-data';
 import { models, services } from 'insomnia-data';
 import { href, redirect } from 'react-router';
 
 import { getMockServiceURL, METHOD_GET } from '~/common/constants';
 import { database } from '~/common/database';
+import { upsertMockbin } from '~/common/mockbin';
 import type { MockRouteData } from '~/common/plugins/types';
 import { invariant } from '~/common/utils/invariant';
 import { safeToUseInsomniaFileNameWithExt } from '~/sync/git/insomnia-filename';

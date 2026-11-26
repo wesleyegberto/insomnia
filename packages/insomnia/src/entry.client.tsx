@@ -1,14 +1,12 @@
 import './ui/renderer-listeners';
 import './ui/log';
 
-import { configureFetch } from 'insomnia-api';
 import { initDatabase, initServices, services } from 'insomnia-data';
 import { startTransition, StrictMode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { HydratedRouter } from 'react-router/dom';
 
 import { setVaultSessionData } from '~/common/account/session';
-import { insomniaFetch } from '~/common/insomnia-fetch';
 import { setTemplatingDbAuthToken } from '~/common/templating/liquid-extension-worker';
 import { initRuntime } from '~/runtimes';
 import { rendererRuntime } from '~/runtimes/runtime.renderer';
@@ -19,7 +17,6 @@ import { createServicesProxy } from '~/ui/services-proxy';
 import { clearOAuthWindowSessionId } from '~/ui/spawn-oauth-window';
 import { getInitialEntry } from '~/ui/utils/router';
 
-import { configureV3ClientDefaults } from './common/configure-v3-client';
 import {
   getInsomniaVaultKey,
   getInsomniaVaultSalt,
@@ -49,9 +46,6 @@ if (!dataServices) {
 }
 initServices(dataServices);
 initRuntime(rendererRuntime);
-
-configureFetch(options => insomniaFetch({ ...options, onDeepLink: (uri: string) => window.main.openDeepLink(uri) }));
-configureV3ClientDefaults();
 
 await migrateFromLocalStorage();
 

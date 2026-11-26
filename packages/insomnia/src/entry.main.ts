@@ -5,13 +5,12 @@ import path from 'node:path';
 import electron, { app, BrowserWindow, net, session } from 'electron';
 import contextMenu from 'electron-context-menu';
 import installExtension, { REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer';
-import { configureFetch } from 'insomnia-api';
 import type { Stats } from 'insomnia-data';
 import { initDatabase, initServices, models, services } from 'insomnia-data';
 import { isMac } from 'insomnia-data/common';
 import { servicesNodeImpl } from 'insomnia-data/node';
 
-import { insomniaFetch, setFetchImplementation } from '~/common/insomnia-fetch';
+import { setFetchImplementation } from '~/common/insomnia-fetch';
 import { mainDatabase } from '~/main/database.main';
 import { initElectronStorage } from '~/main/electron-storage';
 import { GitIpcHandler } from '~/main/git/git-ipc-handler';
@@ -23,7 +22,6 @@ import { initRuntime } from '~/runtimes';
 import { nodeRuntime } from '~/runtimes/runtime.node';
 
 import { userDataFolder } from '../config/config.json';
-import { configureV3ClientDefaults } from './common/configure-v3-client';
 import { getAppVersion, getProductName, isDevelopment } from './common/constants';
 import { registerInsomniaProtocols } from './main/api.protocol';
 import { backupIfNewerVersionAvailable } from './main/backup';
@@ -63,8 +61,6 @@ registerInsomniaProtocols();
 let openDeepLinkUrl = async (url: string) => {
   console.warn('[main] openDeepLinkUrl function not initialized yet, cannot open URL:', url);
 };
-configureFetch(options => insomniaFetch({ ...options, onDeepLink: (uri: string) => openDeepLinkUrl(uri) }));
-configureV3ClientDefaults();
 // net.fetch picks up the proxy + OS certs like the renderer; node fetch does neither.
 // only works post-ready, which is fine — nothing calls this earlier. 'omit' = no cookies, same as before.
 setFetchImplementation((input, init) =>

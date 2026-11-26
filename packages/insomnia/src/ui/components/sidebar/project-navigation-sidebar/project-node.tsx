@@ -1,4 +1,4 @@
-import type { StorageRules } from 'insomnia-api';
+import type { StorageRules } from 'insomnia-data';
 import { models } from 'insomnia-data';
 import { useState } from 'react';
 import { Button } from 'react-aria-components';

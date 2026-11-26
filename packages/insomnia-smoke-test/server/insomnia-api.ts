@@ -2,13 +2,30 @@ import { randomUUID } from 'node:crypto';
 
 import type { Application } from 'express';
 import { json } from 'express';
-import { type CurrentPlan } from 'insomnia-api';
 
-import type {
-  Collaborator,
-  CollaboratorType,
-} from '../../insomnia/src/routes/organization.$organizationId.collaborators';
 import { getRandomId, getTeamName, getUserEmail } from '../tests/smoke/test-utils';
+
+// Shapes of the (mocked) Insomnia cloud API responses served by this server.
+type CollaboratorType = 'invite' | 'member' | 'group';
+interface Collaborator {
+  id: string;
+  picture: string;
+  type: CollaboratorType;
+  name: string;
+  createdAt?: string;
+  metadata: Record<string, unknown>;
+}
+interface CurrentPlan {
+  isActive: boolean;
+  period: 'month' | 'year';
+  planId: string;
+  price: number;
+  quantity: number;
+  type: 'free' | 'individual' | 'team' | 'enterprise' | 'enterprise-member';
+  planName: string;
+  status?: 'trialing' | 'active';
+  trialingEnd?: string;
+}
 
 const currentPlan: CurrentPlan = {
   isActive: true,

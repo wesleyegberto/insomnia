@@ -19,7 +19,6 @@
     "packages/insomnia",
     "packages/insomnia-data",
     "packages/insomnia-vcs",
-    "packages/insomnia-api",
     "packages/insomnia-inso",
     "packages/insomnia-smoke-test",
     "packages/insomnia-scripting-environment",

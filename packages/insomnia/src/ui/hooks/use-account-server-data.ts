@@ -1,4 +1,4 @@
-import type { Organization } from 'insomnia-api';
+import type { Organization } from 'insomnia-data';
 import { models } from 'insomnia-data';
 
 // Offline-only: the on-disk organization is always available, no account required.

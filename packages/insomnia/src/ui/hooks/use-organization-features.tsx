@@ -1,4 +1,4 @@
-import { type Billing, type FeatureList } from 'insomnia-api';
+import type { Billing, FeatureList } from 'insomnia-data';
 import { models, services } from 'insomnia-data';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router';

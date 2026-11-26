@@ -30,7 +30,6 @@
     "git-http-backend": "^1.1.2",
     "graphql": "^16.10.0",
     "graphql-http": "^1.22.4",
-    "insomnia-api": "*",
     "monocart-coverage-reports": "^2.13.0",
     "node-forge": "^1.4.0",
     "oidc-provider": "^8.8.1",

@@ -1,4 +1,4 @@
-import type { Organization } from 'insomnia-api';
+import type { Organization } from 'insomnia-data';
 import { Fragment, useEffect, useState } from 'react';
 import { Button, Input, ListBox, ListBoxItem, Popover, SearchField, Select, SelectValue } from 'react-aria-components';
 

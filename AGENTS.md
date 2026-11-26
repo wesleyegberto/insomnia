@@ -66,7 +66,6 @@ npm -v
       `network/`             ← Request execution engine
       `templating/`          ← Nunjucks rendering (Web Worker)
   `insomnia-data/`           ← Data models, services, NeDB implementation, shared data utilities
-  `insomnia-api/`            ← Cloud API client
   `insomnia-inso/`           ← CLI tool
   `insomnia-testing/`        ← Test framework
 
