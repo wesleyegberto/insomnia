@@ -166,15 +166,13 @@ export class InsomniaApp {
     this._app = next;
     this._page = await next.firstWindow({ timeout: 60_000 });
     await this._page.waitForLoadState();
-    // Re-seed the konnect PAT like the page fixture does.
-    await this._page.evaluate(() => (window as any).main.secretStorage.setSecret('konnectPat', 'kpat_test'));
 
     this._initPageObjects();
   }
 
   /**
    * Launch a second Electron instance with a fresh data path and optional env
-   * overrides (e.g. a different INSOMNIA_SESSION for a different user).  The
+   * overrides (e.g. a different data path for a second machine).  The
    * returned InsomniaApp is independent — it has its own page and app references
    * and will be cleaned up by the `app` fixture's liveApps teardown.
    */
@@ -187,7 +185,6 @@ export class InsomniaApp {
 
     const page = await next.firstWindow({ timeout: 60_000 });
     await page.waitForLoadState();
-    await page.evaluate(() => (window as any).main.secretStorage.setSecret('konnectPat', 'kpat_test'));
 
     return new InsomniaApp(page, next);
   }

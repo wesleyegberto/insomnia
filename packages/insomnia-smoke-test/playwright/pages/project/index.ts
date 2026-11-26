@@ -6,11 +6,10 @@ import { BasePage } from '../base-page';
 import { NavigationSidebar } from '../components/navigation-sidebar';
 import { WorkspaceListComponent } from './workspace-list';
 
-export type ProjectStorageType = 'local' | 'remote' | 'git';
+export type ProjectStorageType = 'local' | 'git';
 
 const storageTypeNames: Record<ProjectStorageType, string> = {
   local: 'Local Vault',
-  remote: 'Cloud Sync',
   git: 'Git Sync',
 };
 
@@ -133,7 +132,7 @@ export class ProjectPage extends BasePage {
 
   /**
    * Selects the storage type for the project.
-   * @param storageType - The storage type: 'local' (Local Vault), 'remote' (Cloud Sync), or 'git' (Git Sync)
+   * @param storageType - The storage type: 'local' (Local Vault) or 'git' (Git Sync)
    */
   private async selectStorageType(storageType: ProjectStorageType): Promise<void> {
     await this.page.getByRole('dialog').getByText(storageTypeNames[storageType]).click();
@@ -285,10 +284,6 @@ export class ProjectPage extends BasePage {
     // `getByRole('dialog')`: the discard confirmation above can briefly coexist with this one, and
     // a bare role locator matching both is a Playwright strict-mode violation.
     await this.page.getByRole('dialog', { name: 'Create or update dialog' }).waitFor({ state: 'hidden' });
-    await this.clickReliably(this.page.getByRole('button', { name: 'Personal workspace Organizations' }));
-    await this.page.getByRole('option', { name: /Magic/ }).click();
-    await this.page.getByRole('button', { name: /Magic/ }).click();
-    await this.page.getByRole('option', { name: 'Personal workspace' }).locator('span').click();
     await this.sidebar.selectProject(name);
   }
 

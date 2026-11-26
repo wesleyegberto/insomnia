@@ -6,7 +6,6 @@ import { test } from '../../playwright/test';
 const testVaultKey =
   'eyJhbGciOiJBMjU2R0NNIiwiZXh0Ijp0cnVlLCJrIjoiaEoxaW03cjcwV3ltZ3puT3hXcDNTb0ZQS3RBaGMwcmFfd2VQb2Z2b2xRNCIsImtleV9vcHMiOlsiZW5jcnlwdCIsImRlY3J5cHQiXSwia3R5Ijoib2N0In0=';
 const testVaultSalt = 'e619272433fc739d52ff1ba1b45debedfe55cb42685af10a46e2b1285acb7120';
-const tesSrpSecret = 'b424e8700ef89f77a6cffc648b9c6d42bb7de58914d88cd79966684ffe5b4ebe';
 
 test('Check vault key generation', async ({ page }) => {
   await page.getByTestId('settings-button').click();
@@ -23,7 +22,6 @@ test.describe('Vault key actions', () => {
       await use({
         ...userConfig,
         vaultSalt: testVaultSalt,
-        vaultSrpSecret: tesSrpSecret,
       });
     },
   });

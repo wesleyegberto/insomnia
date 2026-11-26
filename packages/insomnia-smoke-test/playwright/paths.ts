@@ -45,6 +45,24 @@ export const seedSettings = async (dataPath: string, patch: Record<string, unkno
   await fs.promises.writeFile(path.join(dataPath, 'insomnia.Settings.db'), `${JSON.stringify(doc)}\n`);
 };
 
+/**
+ * Pre-seeds a project into the local (offline) organization before Insomnia launches. Its
+ * presence also skips the first-launch flow that auto-creates a "Drafts" project.
+ */
+export const seedProject = async (dataPath: string, patch: { name: string } & Record<string, unknown>) => {
+  await fs.promises.mkdir(dataPath, { recursive: true });
+  const doc = {
+    _id: `proj_${uuidv4().replace(/-/g, '')}`,
+    type: 'Project',
+    parentId: 'org_local',
+    remoteId: null,
+    modified: Date.now(),
+    created: Date.now(),
+    ...patch,
+  };
+  await fs.promises.appendFile(path.join(dataPath, 'insomnia.Project.db'), `${JSON.stringify(doc)}\n`);
+};
+
 export const randomDataPath = () => path.join(os.tmpdir(), 'insomnia-smoke-test', `${uuidv4()}`);
 export const INSOMNIA_DATA_PATH = randomDataPath();
 

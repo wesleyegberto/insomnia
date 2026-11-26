@@ -13,16 +13,8 @@ export interface EnvOptions {
   INSOMNIA_GITLAB_API_URL: string;
   INSOMNIA_UPDATES_URL: string;
   INSOMNIA_SKIP_ONBOARDING: string;
-  INSOMNIA_PUBLIC_KEY: string;
-  INSOMNIA_SECRET_KEY: string;
-  INSOMNIA_SESSION?: string;
   INSOMNIA_VAULT_KEY: string;
   INSOMNIA_VAULT_SALT: string;
-  INSOMNIA_VAULT_SRP_SECRET: string;
-  KONNECT_API_URL: string;
-  KONNECT_API_REGIONS?: string;
-  KONNECT_CLOUD_ORIGIN?: string;
-  KONG_DOCS_ORIGIN?: string;
 }
 
 /**

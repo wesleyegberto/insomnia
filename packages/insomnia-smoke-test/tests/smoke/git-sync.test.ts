@@ -219,7 +219,7 @@ test.describe('Git Sync', () => {
     // changedFieldCount is 2 and the prompt should appear as expected.
     await page.keyboard.press('Escape');
     await expect.soft(page.getByRole('heading', { name: 'Unsaved changes' })).toBeVisible();
-    await page.getByRole('button', { name: 'No' }).click();
+    await page.getByRole('button', { name: 'No', exact: true }).click();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Yes' }).click();
     await page.getByText('Create a new API Collection').waitFor({ state: 'hidden' });

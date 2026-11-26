@@ -23,10 +23,6 @@ export class NavigationSidebar {
     await this.page.getByRole('option', { name }).click();
   }
 
-  async openControlPlanesOrganization(): Promise<void> {
-    await this.selectOrganization('Control Planes');
-  }
-
   // ===========================================================================
   // Filter input
   // ===========================================================================

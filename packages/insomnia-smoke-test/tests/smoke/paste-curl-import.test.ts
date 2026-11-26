@@ -92,17 +92,10 @@ test.describe('paste cURL import', () => {
     await expect.soft(insomnia.page.getByRole('dialog').getByPlaceholder('Enter project name')).toBeVisible();
   });
 
-  // skipOnboarding seeds hasUserLoggedInBefore, so the session-less app opens
-  // on the login screen; 'Use local Scratch Pad' there enters the real
-  // scratchpad context.
-  const scratchpadTest = test.extend({
-    userConfig: async ({ userConfig }, use) => {
-      await use({ ...userConfig, session: undefined });
-    },
-  });
-
-  scratchpadTest('pasting inside the Scratchpad does not trigger the import flow', async ({ app, insomnia }) => {
-    await insomnia.page.getByRole('button', { name: 'Use local Scratch Pad' }).click();
+  // The Scratch Pad is reached from the organization select.
+  test('pasting inside the Scratchpad does not trigger the import flow', async ({ app, insomnia }) => {
+    await insomnia.page.getByRole('button', { name: 'Personal Organizations' }).click();
+    await insomnia.page.getByRole('option', { name: 'Scratch Pad' }).click();
     await insomnia.page.waitForURL(/proj_scratchpad/);
 
     await pasteCurl(app, insomnia.page);

@@ -1,9 +1,9 @@
+import { expect } from '@playwright/test';
+
 import { test } from '../../playwright/test';
 
 test('can open scratchpad', async ({ page }) => {
-  await page.getByTestId('user-dropdown').filter({ visible: true }).click();
-  await page.getByText('Log Out').click();
-  await page.getByRole('button', { name: 'Log Out' }).click();
-  await page.getByLabel('Use local Scratch Pad').click();
-  await page.getByText('Unlock full features').click();
+  await page.getByRole('button', { name: 'Personal Organizations' }).click();
+  await page.getByRole('option', { name: 'Scratch Pad' }).click();
+  await expect.soft(page.getByText('Scratch Pad').first()).toBeVisible();
 });

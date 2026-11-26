@@ -7,31 +7,23 @@ const testWithLegacyDatabase = test.extend({
 
     await use(dataPath);
   },
-  userConfig: async ({ userConfig }, use) => {
-    await use({
-      ...userConfig,
-      session: undefined,
-    });
-  },
 });
 
-// tests new cloud project create but not the vcs part as its too complex to stub the gql endpoint
-testWithLegacyDatabase('Run data migration to version 8', async ({ page, userConfig }) => {
+// Offline-only: legacy projects are migrated into the local organization without signing in
+testWithLegacyDatabase('Run data migration to version 8', async ({ page }) => {
   // Migration takes a while, adding this to avoid test timeout before it ends
   test.slow();
 
-  (await page.getByLabel('Continue with Google').click(), await page.locator('input[name="code"]').click());
-  await page.locator('input[name="code"]').fill(userConfig.code);
-
-  await page.getByRole('button', { name: 'Log in' }).click();
-
   // Open migrated Project (Local before migration)
-  await page.getByLabel('Insomnia').click();
+  await page.getByRole('row', { name: 'Insomnia' }).click();
 
   // Open migrated local migrated collection that should have Git Sync
   await page.getByLabel('Local Collection').click();
   await page.getByLabel('Select an API Collection Environment').click();
-  await page.getByLabel('Select a Collection').getByRole('option', { name: 'Mars' }).press('Enter');
+  await page
+    .getByRole('listbox', { name: 'Select an API Collection Environment' })
+    .getByRole('option', { name: 'Mars' })
+    .press('Enter');
   await page.locator('body').click();
   // The collection is moved to a local project
   await page.getByLabel('Git Sync').isVisible();
