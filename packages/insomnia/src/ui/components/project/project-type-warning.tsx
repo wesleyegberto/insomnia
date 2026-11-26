@@ -18,10 +18,12 @@ interface Props {
 }
 export const ProjectTypeWarning = ({ isGitSyncEnabled, storageType, storageRules }: Props) => {
   const isLightTheme = useIsLightTheme();
-  const showStorageRestrictionMessage =
-    !storageRules.enableCloudSync || !storageRules.enableLocalVault || !storageRules.enableGitSync;
   const organizations = useOrganizations();
   const { organizationId } = useParams() as { organizationId: string };
+  // Local organizations have fixed storage rules, not an owner-mandated policy, so there is nothing to warn about.
+  const showStorageRestrictionMessage =
+    !models.organization.isLocalOrganizationId(organizationId) &&
+    (!storageRules.enableCloudSync || !storageRules.enableLocalVault || !storageRules.enableGitSync);
   const organization = organizations.find(o => o.id === organizationId);
   // TODO: extract to a hook later
   const isUserOwner = Boolean(organization?.is_owner);

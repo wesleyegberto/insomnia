@@ -455,17 +455,14 @@ const env: Window['env'] = {
   INSOMNIA_GITLAB_REDIRECT_URI: process.env.INSOMNIA_GITLAB_REDIRECT_URI,
   INSOMNIA_GITLAB_CLIENT_ID: process.env.INSOMNIA_GITLAB_CLIENT_ID,
   INSOMNIA_GITLAB_API_URL: process.env.INSOMNIA_GITLAB_API_URL,
-  // E2E sentinel: switches analytics to dev keys and forces vertical layout in settings
+  // E2E sentinel: forces vertical layout in settings
   PLAYWRIGHT_TEST: process.env.PLAYWRIGHT_TEST,
-  // E2E fixtures: pre-seed auth state so tests bypass login/key-derivation UI
+  // E2E fixtures: skip the onboarding screens
   INSOMNIA_SKIP_ONBOARDING: process.env.INSOMNIA_SKIP_ONBOARDING,
-  INSOMNIA_SECRET_KEY: process.env.INSOMNIA_SECRET_KEY,
-  INSOMNIA_PUBLIC_KEY: process.env.INSOMNIA_PUBLIC_KEY,
-  // E2E vault fixtures: pre-seed deterministic salt/key/SRP secret
+  // E2E vault fixtures: pre-seed deterministic salt/key
   INSOMNIA_VAULT_SALT: process.env.INSOMNIA_VAULT_SALT,
   INSOMNIA_VAULT_KEY: process.env.INSOMNIA_VAULT_KEY,
-  INSOMNIA_VAULT_SRP_SECRET: process.env.INSOMNIA_VAULT_SRP_SECRET,
-  // App environment: gates dev features and selects analytics keys
+  // App environment: gates dev features
   INSOMNIA_ENV: process.env.INSOMNIA_ENV,
   // Overrides the app data directory (main process falls back to Electron's userData when unset)
   INSOMNIA_DATA_PATH: process.env.INSOMNIA_DATA_PATH,

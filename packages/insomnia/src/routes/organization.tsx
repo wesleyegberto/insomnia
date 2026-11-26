@@ -2,7 +2,7 @@ import type { Settings } from 'insomnia-data';
 import { models, services } from 'insomnia-data';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Link, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
-import { Outlet, useNavigate, useParams } from 'react-router';
+import { href, Outlet, useNavigate, useParams } from 'react-router';
 import * as reactUse from 'react-use';
 
 import { useWorkspaceLoaderData } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId';
@@ -23,6 +23,13 @@ import { RunnerProvider } from '~/ui/context/app/runner-context';
 import { useOrganizations } from '~/ui/hooks/use-account-server-data';
 import { useCloseConnection } from '~/ui/hooks/use-close-connection';
 import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
+
+// Offline-only: the Scratch Pad is reached from the organization select instead of the removed login screen.
+const scratchpadOrganization = {
+  ...models.organization.buildLocalOrganization(),
+  id: models.organization.SCRATCHPAD_ORGANIZATION_ID,
+  name: 'Scratch Pad',
+};
 
 const NetworkIndicator = ({ settings }: { settings: Settings }) => {
   const [status, setStatus] = useState<'online' | 'offline'>('online');
@@ -106,7 +113,6 @@ const Component = () => {
   const untrackedProjects = untrackedProjectsFetcher.data?.untrackedProjects || [];
   const untrackedWorkspaces = untrackedProjectsFetcher.data?.untrackedWorkspaces || [];
   const hasUntrackedData = untrackedProjects.length > 0 || untrackedWorkspaces.length > 0;
-  const isScratchPad = organizationId === models.organization.SCRATCHPAD_ORGANIZATION_ID;
   const isLocalOrganization = models.organization.isLocalOrganizationId(organizationId);
 
   useCloseConnection({
@@ -146,18 +152,25 @@ const Component = () => {
                     <div className="flex w-12.5 shrink-0 justify-center py-2">
                       <InsomniaLogo />
                     </div>
-                    {!isScratchPad && (
-                      <div>
-                        <OrganizationSelect
-                          organizationId={organizationId}
-                          organizations={organizations || []}
-                          onSelect={id => {
-                            navigate(`/organization/${id}`);
-                          }}
-                        />
-                      </div>
-                    )}
-
+                    <div>
+                      <OrganizationSelect
+                        organizationId={organizationId}
+                        organizations={[...organizations, scratchpadOrganization]}
+                        onSelect={id => {
+                          if (models.organization.isScratchpadOrganizationId(id)) {
+                            navigate(
+                              href('/organization/:organizationId/project/:projectId/workspace/:workspaceId/debug', {
+                                organizationId: models.organization.SCRATCHPAD_ORGANIZATION_ID,
+                                projectId: models.project.SCRATCHPAD_PROJECT_ID,
+                                workspaceId: models.workspace.SCRATCHPAD_WORKSPACE_ID,
+                              }),
+                            );
+                            return;
+                          }
+                          navigate(`/organization/${id}`);
+                        }}
+                      />
+                    </div>
                   </div>
                   <CommandPalette />
                   <div className="flex min-w-min items-center justify-end gap-(--padding-sm) space-x-3 p-2" />
