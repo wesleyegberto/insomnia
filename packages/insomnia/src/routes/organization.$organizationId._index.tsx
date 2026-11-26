@@ -1,7 +1,7 @@
-import { redirect } from 'react-router';
+import { models } from 'insomnia-data';
+import { href, redirect } from 'react-router';
 
 import { syncProjects } from '~/common/project';
-import { getKonnectOrganizationEscapeRoute } from '~/ui/organization-utils';
 import { getInitialRouteForOrganization } from '~/ui/utils/router';
 
 import type { Route } from './+types/organization.$organizationId._index';
@@ -9,12 +9,11 @@ import type { Route } from './+types/organization.$organizationId._index';
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   const { organizationId } = params;
 
-  // Every "no reachable project in this organization" fallback redirects here (deleting the last
-  // Konnect project one at a time, or the bulk Disconnect action) — this is where it's decided
-  // whether to land inside the organization normally or escape it because it just became invisible.
-  const escapeRoute = await getKonnectOrganizationEscapeRoute(organizationId);
-  if (escapeRoute) {
-    return redirect(escapeRoute);
+  // Konnect is not supported offline: its projects are migrated into the local organization.
+  if (models.organization.isKonnectOrganizationId(organizationId)) {
+    return redirect(
+      href('/organization/:organizationId', { organizationId: models.organization.LOCAL_ORGANIZATION_ID }),
+    );
   }
 
   try {

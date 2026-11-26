@@ -7,7 +7,6 @@ import {
   getApiBaseURL,
   getAppWebsiteBaseURL,
   getGitHubRestApiUrl,
-  getKonnectApiUrl,
   getMockServiceURL,
 } from '~/common/constants';
 
@@ -27,9 +26,6 @@ function insomniaIntegrationHosts() {
     getAIServiceURL(),
     getUpdatesBaseURL,
     'https://static.insomnia.rest',
-
-    // Kong Konnect
-    getKonnectApiUrl(),
 
     // GitHub REST API — OAuth/repo listing (main/sync/git/providers/github.ts). This is the app
     // talking to GitHub on the user's behalf, so it's safe to bypass unconditionally.

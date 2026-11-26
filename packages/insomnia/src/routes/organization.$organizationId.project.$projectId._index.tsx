@@ -31,7 +31,7 @@ import { scopeToBgColorMap, scopeToIconMap, scopeToTextColorMap } from '~/common
 import { getAllLocalFiles } from '~/common/project';
 import { sortMethodMap } from '~/common/sorting';
 import { invariant } from '~/common/utils/invariant';
-import { useProjectLoaderData, useProjectRouteContext } from '~/routes/organization.$organizationId.project.$projectId';
+import { useProjectLoaderData } from '~/routes/organization.$organizationId.project.$projectId';
 import { useWorkspaceNewActionFetcher } from '~/routes/organization.$organizationId.project.$projectId.workspace.new';
 import { WorkspaceCardDropdown } from '~/ui/components/dropdowns/workspace-card-dropdown';
 import { ErrorBoundary } from '~/ui/components/error-boundary';
@@ -69,7 +69,6 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
 const Component = ({ loaderData }: Route.ComponentProps) => {
   const { localFiles } = loaderData;
   const { activeProject, activeProjectGitRepository } = useProjectLoaderData()!;
-  const { isKonnectOrganization } = useProjectRouteContext();
   const { organizationId, projectId } = useParams() as {
     organizationId: string;
     projectId: string;
@@ -278,22 +277,20 @@ const Component = ({ loaderData }: Route.ComponentProps) => {
       <Fragment>
         <OrganizationTabList showActiveStatus={false} />
         <div className="px-4 pt-4">
-          {!isKonnectOrganization && (
-            <FirstRequestCreation
-              collectionItems={collectionItems}
-              selectedCollectionId={selectedCollectionId}
-              onSelectedCollectionChange={setSelectedCollectionId}
-              onCreateCollection={() => {
-                setNewWorkspaceModalState({
-                  scope: 'collection',
-                  isOpen: true,
-                  redirect: false,
-                  source: 'first-request-pane',
-                });
-              }}
-              onImportFrom={() => setImportModalType('file')}
-            />
-          )}
+          <FirstRequestCreation
+            collectionItems={collectionItems}
+            selectedCollectionId={selectedCollectionId}
+            onSelectedCollectionChange={setSelectedCollectionId}
+            onCreateCollection={() => {
+              setNewWorkspaceModalState({
+                scope: 'collection',
+                isOpen: true,
+                redirect: false,
+                source: 'first-request-pane',
+              });
+            }}
+            onImportFrom={() => setImportModalType('file')}
+          />
         </div>
         {activeProject ? (
           <div className="flex w-full flex-col overflow-hidden">

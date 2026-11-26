@@ -13,7 +13,7 @@ const organizationStorageRuleKey = (organizationId: string) => ['organization-st
  * `organizationId` route param.
  *
  * Delegates to `fetchAndCacheOrganizationStorageRule`, which already short-circuits local-only
- * organizations (Scratchpad, Konnect) with the correct hardcoded rules and no network call — do
+ * organizations (Scratchpad, local) with the correct hardcoded rules and no network call — do
  * not reimplement that check here as an `enabled` gate, since falling back to
  * `DEFAULT_STORAGE_RULES` on a disabled query would surface Cloud Sync / Git Sync options inside
  * those organizations (the opposite of the local-only rules).

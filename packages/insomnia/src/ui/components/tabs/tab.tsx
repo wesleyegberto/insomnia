@@ -6,7 +6,6 @@ import { Button, GridListItem } from 'react-aria-components';
 
 import { scopeToBgColorMap, scopeToIconMap, scopeToTextColorMap } from '~/common/get-workspace-label';
 import type { WorkspaceFileIssue } from '~/main/git-service';
-import { KongLogo } from '~/ui/components/kong-logo';
 import { scrollElementIntoView } from '~/ui/utils';
 
 import { type BaseTab, type TabType, useInsomniaTabContext } from '../../context/app/insomnia-tab-context';
@@ -93,10 +92,6 @@ export const InsomniaTab = ({ tab, fileIssue }: { tab: BaseTab; fileIssue?: Work
     }
     if (type === 'runner') {
       return <Icon icon="play" />;
-    }
-
-    if (type === 'konnectDebugger') {
-      return <KongLogo />;
     }
 
     if (type === 'testSuite') {

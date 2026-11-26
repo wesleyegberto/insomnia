@@ -3,7 +3,6 @@ import { models, services } from 'insomnia-data';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface UseCommandSearchParams {
-  accountId: string;
   organizationId: string;
   projectId: string;
   workspaceId: string;
@@ -20,7 +19,6 @@ interface UseCommandSearchReturn {
 const TOMBSTONE = 'CLOSED';
 
 export function useCommandSearch({
-  accountId,
   organizationId,
   projectId,
   workspaceId,
@@ -44,17 +42,9 @@ export function useCommandSearch({
         services.helpers.abortCommandSearch(prevRequestId).catch(() => {});
       }
 
-      const cachedOrganizations: { id: string; name: string }[] = JSON.parse(
-        localStorage.getItem(`${accountId}:spaces`) || '[]',
-      );
-      // The Konnect organization is local-only so it is never in the cached list, and search scopes
-      // projects by organization id — without it Konnect projects are unreachable.
+      // Offline-only: the local organization is the only one searched.
       const allOrganizations = [
-        ...cachedOrganizations,
-        {
-          id: models.organization.getKonnectOrganizationId(accountId),
-          name: models.organization.KONNECT_ORGANIZATION_NAME,
-        },
+        { id: models.organization.LOCAL_ORGANIZATION_ID, name: models.organization.LOCAL_ORGANIZATION_NAME },
       ];
 
       try {
@@ -84,7 +74,7 @@ export function useCommandSearch({
         }
       }
     },
-    [accountId, organizationId, projectId, workspaceId],
+    [organizationId, projectId, workspaceId],
   );
 
   // Clear scheduled debounce when runSearch identity changes to avoid stale closures.

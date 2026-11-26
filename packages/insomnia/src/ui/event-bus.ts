@@ -1,11 +1,6 @@
 type EventHandler = (...args: any[]) => void;
 
 export const OAUTH2_AUTHORIZATION_STATUS_CHANGE = 'OAUTH2_AUTHORIZATION_STATUS_CHANGE';
-// Lets the Konnect settings modal start a sync without being handed a callback by whichever
-// sidebar variant happens to be rendered (they're mutually exclusive routes).
-export const KONNECT_SYNC_TRIGGER = 'KONNECT_SYNC_TRIGGER';
-// This event is emitted when the Konnect Personal Access Token (PAT) changes.
-export const KONNECT_PAT_CHANGE = 'KONNECT_PAT_CHANGE';
 // Asks the current workspace to open its environments edit modal (the picker's manage
 // dialog) with an environment preselected. Emitted from editors whose "open variable
 // source" action targets a collection environment of the workspace they belong to.
@@ -15,17 +10,13 @@ type UIEventType =
   | 'CLOSE_TAB'
   | 'CHANGE_ACTIVE_ENV'
   | typeof OAUTH2_AUTHORIZATION_STATUS_CHANGE
-  | typeof KONNECT_SYNC_TRIGGER
-  | typeof OPEN_ENVIRONMENTS_MODAL
-  | typeof KONNECT_PAT_CHANGE;
+  | typeof OPEN_ENVIRONMENTS_MODAL;
 class EventBus {
   private events: Record<UIEventType, EventHandler[]> = {
     CLOSE_TAB: [],
     CHANGE_ACTIVE_ENV: [],
     [OAUTH2_AUTHORIZATION_STATUS_CHANGE]: [],
-    [KONNECT_SYNC_TRIGGER]: [],
     [OPEN_ENVIRONMENTS_MODAL]: [],
-    [KONNECT_PAT_CHANGE]: [],
   };
 
   // Subscribe to event, returns unsubscribe function

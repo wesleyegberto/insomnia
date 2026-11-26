@@ -4,7 +4,6 @@ import { href, redirect } from 'react-router';
 import { database } from '~/common/database';
 import { projectLock } from '~/common/project';
 import { invariant } from '~/common/utils/invariant';
-import { getKonnectOrganizationEscapeRoute } from '~/ui/organization-utils';
 import { createFetcherSubmitHook, getInitialRouteForOrganization } from '~/ui/utils/router';
 
 import type { Route } from './+types/organization.$organizationId.project.$projectId.delete';
@@ -37,31 +36,6 @@ export async function clientAction({ params }: Route.ClientActionArgs) {
     await database.flushChanges(bufferId);
 
     await window.main.deleteCompiledRuleset({ projectId });
-
-    // If the deleted project is a Konnect project, navigate to another Konnect project
-    if (project.konnectControlPlaneId) {
-      const remainingKonnectProjects = (await services.project.listByOrganizationIds(organizationId)).filter(
-        p => p.konnectControlPlaneId != null && p._id !== projectId,
-      );
-
-      if (remainingKonnectProjects.length > 0) {
-        const targetProject = remainingKonnectProjects[0];
-        return redirect(
-          href('/organization/:organizationId/project/:projectId', {
-            organizationId,
-            projectId: targetProject._id,
-          }),
-        );
-      }
-
-      // That was the last Konnect project — check whether the organization just became invisible
-      // (no entitlement to fall back on) before falling through to the generic redirect below,
-      // which would otherwise land back inside it via `getInitialRouteForOrganization`.
-      const escapeRoute = await getKonnectOrganizationEscapeRoute(organizationId);
-      if (escapeRoute) {
-        return redirect(escapeRoute);
-      }
-    }
 
     // When redirect to `/organizations/:organizationId`, it sometimes doesn't reload the index loader, so manually redirect to the initial route for the organization
     const initialOrganizationRoute = await getInitialRouteForOrganization({ organizationId });

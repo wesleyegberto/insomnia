@@ -253,8 +253,8 @@ export function updateAppDataOnDbChanges(queryClient: QueryClient, changes: Chan
 
     if (doc.type === models.project.type) {
       organizationIdsToRevalidate.add(doc.parentId);
-      // The project may have moved from a different, already-cached organization (e.g. the Konnect
-      // migration re-parents projects across organizations) — find and revalidate its old one too,
+      // The project may have moved from a different, already-cached organization (e.g. the local
+      // organization migration re-parents projects across organizations) — find and revalidate its old one too,
       // since `doc.parentId` alone only ever points at the new one.
       for (const [queryKey, data] of queryClient.getQueriesData<OrganizationData>({
         queryKey: organizationDataKeys.all,

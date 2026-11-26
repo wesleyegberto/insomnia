@@ -5,8 +5,6 @@ import { Button, Link, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-
 import { Outlet, useNavigate, useParams } from 'react-router';
 import * as reactUse from 'react-use';
 
-import type { KonnectMigrationGroup } from '~/konnect/migrate-konnect-organization';
-import { detectKonnectOrgMigration } from '~/konnect/migrate-konnect-organization';
 import { useWorkspaceLoaderData } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId';
 import { useUntrackedProjectsLoaderFetcher } from '~/routes/untracked-projects';
 import { useEditorHistoryTabCleanup } from '~/ui/components/.client/codemirror/editor-history-cleanup';
@@ -16,9 +14,7 @@ import { Icon } from '~/ui/components/icon';
 import { InsomniaLogo } from '~/ui/components/insomnia-icon';
 import { useDocBodyKeyboardShortcuts } from '~/ui/components/keydown-binder';
 import { showModal } from '~/ui/components/modals';
-import { KonnectOrgMigrationModal } from '~/ui/components/modals/konnect-org-migration-modal';
 import { SettingsModal, showSettingsModal } from '~/ui/components/modals/settings-modal';
-import { KonnectMovedOnboarding } from '~/ui/components/project/konnect-moved-onboarding';
 import { OrganizationSelect } from '~/ui/components/project/organization-select';
 import { AppDataCacheProvider } from '~/ui/context/app/insomnia-app-data-context';
 import { SidebarContext } from '~/ui/context/app/insomnia-sidebar-context';
@@ -27,7 +23,6 @@ import { RunnerProvider } from '~/ui/context/app/runner-context';
 import { useOrganizations } from '~/ui/hooks/use-account-server-data';
 import { useCloseConnection } from '~/ui/hooks/use-close-connection';
 import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
-import { refreshKonnectAccess } from '~/ui/organization-utils';
 
 const NetworkIndicator = ({ settings }: { settings: Settings }) => {
   const [status, setStatus] = useState<'online' | 'offline'>('online');
@@ -77,13 +72,7 @@ const NetworkIndicator = ({ settings }: { settings: Settings }) => {
 
 const Component = () => {
   const organizations = useOrganizations();
-  const { settings, userSession } = useRootLoaderData()!;
-  const [konnectMigrationGroups, setKonnectMigrationGroups] = useState<KonnectMigrationGroup[]>([]);
-  // `konnectMigrationGroups` starts empty before `detectKonnectOrgMigration` below has resolved too,
-  // so its length alone can't distinguish "not checked yet" from "checked, no conflict" — needed to
-  // keep the moved-notice popover (below) from racing the migration modal it must wait for.
-  const [hasCheckedMigrationConflict, setHasCheckedMigrationConflict] = useState(false);
-
+  const { settings } = useRootLoaderData()!;
   const workspaceData = useWorkspaceLoaderData();
 
   const navigate = useNavigate();
@@ -114,44 +103,11 @@ const Component = () => {
     services.organization.clearFeaturesCache();
   }, [organizationId, previousOrganizationId]);
 
-  useEffect(() => {
-    const accountId = userSession.accountId;
-    if (!accountId) {
-      return;
-    }
-    // The unambiguous case already migrated during startup; only a genuine conflict reaches the UI.
-    detectKonnectOrgMigration({ accountId }).then(plan => {
-      setKonnectMigrationGroups(plan.status === 'conflict' ? plan.groups : []);
-      setHasCheckedMigrationConflict(true);
-    });
-  }, [userSession.accountId]);
-
   const untrackedProjects = untrackedProjectsFetcher.data?.untrackedProjects || [];
   const untrackedWorkspaces = untrackedProjectsFetcher.data?.untrackedWorkspaces || [];
   const hasUntrackedData = untrackedProjects.length > 0 || untrackedWorkspaces.length > 0;
   const isScratchPad = organizationId === models.organization.SCRATCHPAD_ORGANIZATION_ID;
   const isLocalOrganization = models.organization.isLocalOrganizationId(organizationId);
-  const isKonnectOrganization = models.organization.isKonnectOrganizationId(organizationId);
-
-  // One-time nudge pointing users who already sync Konnect to the organization dropdown, where
-  // their control planes now live under "Control Planes" instead of the removed sidebar tab.
-  // Must wait for the migration-conflict check so it never races or overlaps the migration modal
-  // (z-50 vs. the modal's z-10 backdrop — it would render on top of an unresolved choice otherwise).
-  const [orgSelectNode, setOrgSelectNode] = useState<HTMLDivElement | null>(null);
-  const [hasSeenKonnectMovedNotice, setHasSeenKonnectMovedNotice] = reactUse.useLocalStorage(
-    'hasSeenKonnectMovedNotice',
-    false,
-  );
-  const showKonnectMovedNotice =
-    !isScratchPad &&
-    !isKonnectOrganization &&
-    settings.hasKonnectPat &&
-    !hasSeenKonnectMovedNotice &&
-    hasCheckedMigrationConflict &&
-    konnectMigrationGroups.length === 0;
-  const dismissKonnectMovedNotice = useCallback(() => {
-    setHasSeenKonnectMovedNotice(true);
-  }, [setHasSeenKonnectMovedNotice]);
 
   useCloseConnection({
     organizationId,
@@ -191,7 +147,7 @@ const Component = () => {
                       <InsomniaLogo />
                     </div>
                     {!isScratchPad && (
-                      <div ref={setOrgSelectNode}>
+                      <div>
                         <OrganizationSelect
                           organizationId={organizationId}
                           organizations={organizations || []}
@@ -320,20 +276,6 @@ const Component = () => {
                 </div>
               </div>
             </div>
-            {showKonnectMovedNotice && orgSelectNode && (
-              <KonnectMovedOnboarding triggerElement={orgSelectNode} onDismiss={dismissKonnectMovedNotice} />
-            )}
-            {konnectMigrationGroups.length > 0 && userSession.accountId && (
-              <KonnectOrgMigrationModal
-                accountId={userSession.accountId}
-                groups={konnectMigrationGroups}
-                onDone={() => {
-                  setKonnectMigrationGroups([]);
-                  // The migration can make the organization visible for the first time.
-                  refreshKonnectAccess(userSession.id, userSession.accountId, { force: true });
-                }}
-              />
-            )}
           </SidebarContext.Provider>
         </InsomniaTabProvider>
       </AppDataCacheProvider>

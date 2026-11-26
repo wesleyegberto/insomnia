@@ -32,8 +32,6 @@ import { showModal } from '~/ui/components/modals';
 import { AlertModal } from '~/ui/components/modals/alert-modal';
 import { NewProjectButton, SidebarSearchField } from '~/ui/components/sidebar/project-navigation-sidebar/components';
 import { EmptyNode } from '~/ui/components/sidebar/project-navigation-sidebar/empty-node';
-import { KonnectEnvOnboarding } from '~/ui/components/sidebar/project-navigation-sidebar/konnect-env-onboarding';
-import { KonnectSyncIntro } from '~/ui/components/sidebar/project-navigation-sidebar/konnect-sync-intro/konnect-sync-intro';
 import { SidebarFocusOnboarding } from '~/ui/components/sidebar/project-navigation-sidebar/sidebar-focus-onboarding';
 import { useProjectNavigationSidebarData } from '~/ui/components/sidebar/project-navigation-sidebar/use-navigation-sidebar-data';
 import { useDBQueryClient } from '~/ui/context/app/insomnia-app-data-context';
@@ -43,12 +41,6 @@ import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
 import { isPrimaryClickModifier } from '~/ui/utils';
 
 import { Icon } from '../../icon';
-import {
-  KonnectSyncActionsRow,
-  KonnectSyncProgressLine,
-  KonnectSyncResultPanel,
-  useKonnectSyncBar,
-} from './konnect-sync-bar';
 import {
   getSidebarGridListItemId,
   getSidebarItemParentId,
@@ -122,7 +114,6 @@ const ProjectNavigationSidebarInner = (
     [],
   );
   const deleteProjectFetcher = useProjectDeleteActionFetcher();
-  const isKonnectOrganization = models.organization.isKonnectOrganizationId(organizationId);
 
   const {
     organizationProjects,
@@ -712,10 +703,6 @@ const ProjectNavigationSidebarInner = (
 
   useKeyboardShortcuts(() => parentRef.current!, {
     sidebar_showCreateDropdown: event => {
-      if (isKonnectOrganization) {
-        return;
-      }
-
       const { focusedItem, selectedFlatItem } = getFocusedItem();
       // If the user has a row focused, use that as the target item; otherwise, use the selected item.
       const targetItem = focusedItem ?? selectedFlatItem;
@@ -777,22 +764,6 @@ const ProjectNavigationSidebarInner = (
     },
   });
 
-  const { hasKonnectPat } = settings;
-  const showKonnectSyncIntro = isKonnectOrganization && !hasKonnectPat;
-  const [onboardingEnvWorkspaceId, setOnboardingEnvWorkspaceId] = useState<string | null>(null);
-  const [envOnboardingNode, setEnvOnboardingNode] = useState<HTMLDivElement | null>(null);
-
-  const dismissEnvOnboarding = useCallback(() => {
-    setOnboardingEnvWorkspaceId(null);
-  }, []);
-
-  const konnectSyncBar = useKonnectSyncBar({
-    organizationId,
-    hasProjects: organizationProjects.length > 0,
-    onFirstSyncEnvWorkspace: setOnboardingEnvWorkspaceId,
-    setExpandedProjectAndWorkspaceIds,
-  });
-
   // One-time nudge explaining collection focus mode, anchored to the "back to
   // all projects" arrow (only rendered while a collection is actually focused).
   const patchSettings = useSettingsPatcher();
@@ -805,393 +776,363 @@ const ProjectNavigationSidebarInner = (
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden" data-testid="global-navigation-sidebar">
-      {showKonnectSyncIntro ? (
-        <KonnectSyncIntro onConfigure={() => konnectSyncBar.setShowKonnectConfigModal(true)} />
-      ) : (
-        <>
-          {focusedWorkspaceId ? (
-            <div className={focusTransition === 'in' ? 'animate-[sidebar-focus-in_200ms_ease-out]' : ''}>
-              <div
-                ref={setFocusedWorkspaceHeaderNode}
-                className="group flex items-center gap-1 px-(--padding-sm) pt-(--padding-sm)"
-                // Mirrors WorkspaceNode's row attributes so this header stands in for the
-                // (now-hidden) workspace row — e.g. for anything keyed off `workspace-node-*`.
-                data-testid={focusedWorkspaceItem ? `workspace-node-${focusedWorkspaceItem.doc.name}` : undefined}
-                data-project={focusedWorkspaceItem?.project.name}
+      {focusedWorkspaceId ? (
+        <div className={focusTransition === 'in' ? 'animate-[sidebar-focus-in_200ms_ease-out]' : ''}>
+          <div
+            ref={setFocusedWorkspaceHeaderNode}
+            className="group flex items-center gap-1 px-(--padding-sm) pt-(--padding-sm)"
+            // Mirrors WorkspaceNode's row attributes so this header stands in for the
+            // (now-hidden) workspace row — e.g. for anything keyed off `workspace-node-*`.
+            data-testid={focusedWorkspaceItem ? `workspace-node-${focusedWorkspaceItem.doc.name}` : undefined}
+            data-project={focusedWorkspaceItem?.project.name}
+          >
+            <TooltipTrigger delay={300}>
+              <BasicButton
+                aria-label="Back to all projects"
+                onPress={exitFocus}
+                className="flex aspect-square h-6 shrink-0 items-center justify-center rounded-xs px-1 text-(--color-font) ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
               >
-                <TooltipTrigger delay={300}>
-                  <BasicButton
-                    aria-label="Back to all projects"
-                    onPress={exitFocus}
-                    className="flex aspect-square h-6 shrink-0 items-center justify-center rounded-xs px-1 text-(--color-font) ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
-                  >
-                    <Icon icon="chevron-left" className="h-3 w-3" />
-                  </BasicButton>
-                  <Tooltip
-                    placement="bottom"
-                    className="rounded-md border border-solid border-(--hl-sm) bg-(--color-bg) px-3 py-1.5 text-xs text-(--color-font) shadow-lg select-none"
-                  >
-                    Back to all projects
-                  </Tooltip>
-                </TooltipTrigger>
-                <div
-                  className={`${scopeToBgColorMap[focusedWorkspaceScope]} ${scopeToTextColorMap[focusedWorkspaceScope]} flex h-5 w-5 shrink-0 items-center justify-center rounded-sm`}
-                >
-                  <Icon icon={scopeToIconMap[focusedWorkspaceScope]} className="h-3 w-3" />
-                </div>
-                <span
-                  onClick={e => {
-                    if (focusedWorkspaceItem) {
+                <Icon icon="chevron-left" className="h-3 w-3" />
+              </BasicButton>
+              <Tooltip
+                placement="bottom"
+                className="rounded-md border border-solid border-(--hl-sm) bg-(--color-bg) px-3 py-1.5 text-xs text-(--color-font) shadow-lg select-none"
+              >
+                Back to all projects
+              </Tooltip>
+            </TooltipTrigger>
+            <div
+              className={`${scopeToBgColorMap[focusedWorkspaceScope]} ${scopeToTextColorMap[focusedWorkspaceScope]} flex h-5 w-5 shrink-0 items-center justify-center rounded-sm`}
+            >
+              <Icon icon={scopeToIconMap[focusedWorkspaceScope]} className="h-3 w-3" />
+            </div>
+            <span
+              onClick={e => {
+                if (focusedWorkspaceItem) {
+                  tabNavigate(
+                    {
+                      organization: organizationId,
+                      project: focusedWorkspaceItem.project,
+                      workspace: focusedWorkspaceItem.doc,
+                      item: focusedWorkspaceItem.doc,
+                    },
+                    { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                  );
+                }
+              }}
+              className="flex-1 truncate rounded-xs p-1 font-semibold text-(--color-font) transition-colors hover:cursor-pointer hover:bg-(--hl-xs)"
+            >
+              {focusedWorkspaceItem?.doc.name || 'API Collection'}
+            </span>
+            <div className="ml-auto shrink-0">
+              {focusedWorkspaceItem && (
+                <SidebarWorkspaceDropdown
+                  workspace={focusedWorkspaceItem.doc}
+                  project={focusedWorkspaceItem.project}
+                  organizationId={organizationId}
+                  sortOrder={collectionSortOrders[focusedWorkspaceId] ?? 'type-manual'}
+                  onSortOrderChange={(newOrder: SortOrder) => {
+                    setCollectionSortOrders(prev => ({ ...prev, [focusedWorkspaceId]: newOrder }));
+                  }}
+                  forceShowTrigger
+                  isOpen={isFocusedWorkspaceMenuOpen}
+                  onOpenChange={setIsFocusedWorkspaceMenuOpen}
+                  onRename={() => showRenameModal(focusedWorkspaceItem)}
+                  onDelete={() => showDeleteModal(focusedWorkspaceItem)}
+                />
+              )}
+            </div>
+          </div>
+          <div className="flex justify-between gap-1 p-(--padding-sm)">
+            <SidebarSearchField value={filterInputValue} isDisabled={false} onChange={setFilterInputValue} />
+          </div>
+        </div>
+      ) : (
+        <div className="flex justify-between gap-1 p-(--padding-sm)">
+          <SidebarSearchField
+            value={filterInputValue}
+            isDisabled={organizationProjects.length === 0}
+            onChange={setFilterInputValue}
+          />
+          {!isScratchPadOrganization && <NewProjectButton onPress={onCreateProject} />}
+        </div>
+      )}
+
+      <div
+        ref={parentRef}
+        className="group/tree flex-1 overflow-y-auto pb-(--padding-sm)"
+        data-testid="project-navigation-tree-container"
+        onKeyDownCapture={(e: React.KeyboardEvent) => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Delete') {
+            return;
+          }
+          const active = document.activeElement;
+          if (!(active instanceof HTMLElement)) {
+            return;
+          }
+          // Only act when the row itself is focused, not an inner control (button/input).
+          const rowEl = active.closest('[data-key]');
+          if (!rowEl || rowEl !== active) {
+            return;
+          }
+          if (e.key === 'Delete') {
+            const { focusedItem } = getFocusedItem();
+            if (
+              !focusedItem ||
+              (focusedItem.kind !== 'project' &&
+                focusedItem.kind !== 'workspace' &&
+                focusedItem.kind !== 'collectionChild' &&
+                focusedItem.kind !== 'pinnedRequest')
+            ) {
+              return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+            showDeleteModal(focusedItem);
+            return;
+          }
+          const docId = (active.dataset.key || '').replace(/^pinned-request-/, '');
+          const item = visibleFlatItems.find(i => i.doc._id === docId && i.kind !== 'pinnedRequest');
+          if (!item) {
+            return;
+          }
+          // ArrowRight expands a collapsed item; ArrowLeft collapses an expanded one.
+          const expand = e.key === 'ArrowRight';
+          const isExpandable =
+            (item.kind === 'collectionChild' && models.requestGroup.isRequestGroup(item.doc)) ||
+            item.kind === 'project' ||
+            item.kind === 'workspace';
+          if (!isExpandable || item.collapsed !== expand) {
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          if (item.kind === 'collectionChild') {
+            toggleRequestGroups([docId], item.workspace, !expand);
+          } else {
+            toggleProjectOrWorkspace(docId);
+          }
+        }}
+      >
+        <div
+          key={focusedWorkspaceId ?? '__all__'}
+          className={
+            focusTransition === 'in'
+              ? 'animate-[sidebar-focus-in_200ms_ease-out]'
+              : focusTransition === 'out'
+                ? 'animate-[sidebar-focus-out_200ms_ease-out]'
+                : ''
+          }
+        >
+          <GridList
+            aria-label="Project Navigation Tree"
+            items={virtualizer.getVirtualItems()}
+            style={{ height: virtualizer.getTotalSize(), position: 'relative' }}
+            className="outline-hidden"
+            selectedKeys={selectedKeys}
+            onSelectionChange={setSelectedKeys}
+            selectionMode="single"
+            disabledKeys={pinnedHeaderKeys}
+            disabledBehavior="all"
+            dragAndDropHooks={sidebarDragAndDropHooks}
+          >
+            {virtualItem => {
+              const item = visibleFlatItems[virtualItem.index];
+              if (!item) return null;
+
+              // Keep the focus ring on the targeted item while the create dropdown is open,
+              // since keyboard focus has moved into the dropdown menu.
+              const isShortcutTarget =
+                isShortcutCreateOpen && shortcutTargetItemId === item.doc._id && item.kind !== 'pinnedRequest';
+
+              return (
+                <GridListItem
+                  key={getSidebarGridListItemId(item)}
+                  id={getSidebarGridListItemId(item)}
+                  data-node-type={item.kind}
+                  data-parent-id={getSidebarItemParentId(item)}
+                  data-index={virtualItem.index}
+                  textValue={item.doc.name || item.kind}
+                  onAuxClick={e => {
+                    if (e.button === 1 && item.kind === 'collectionChild') {
+                      e.preventDefault();
                       tabNavigate(
                         {
                           organization: organizationId,
-                          project: focusedWorkspaceItem.project,
-                          workspace: focusedWorkspaceItem.doc,
-                          item: focusedWorkspaceItem.doc,
+                          project: item.project,
+                          workspace: item.workspace,
+                          item: item.doc,
                         },
-                        { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                        { withTab: true, shouldNavigate: true, searchParams },
                       );
                     }
                   }}
-                  className="flex-1 truncate rounded-xs p-1 font-semibold text-(--color-font) transition-colors hover:cursor-pointer hover:bg-(--hl-xs)"
-                >
-                  {focusedWorkspaceItem?.doc.name || 'API Collection'}
-                </span>
-                <div className="ml-auto shrink-0">
-                  {focusedWorkspaceItem && (
-                    <SidebarWorkspaceDropdown
-                      workspace={focusedWorkspaceItem.doc}
-                      project={focusedWorkspaceItem.project}
-                      organizationId={organizationId}
-                      sortOrder={collectionSortOrders[focusedWorkspaceId] ?? 'type-manual'}
-                      onSortOrderChange={(newOrder: SortOrder) => {
-                        setCollectionSortOrders(prev => ({ ...prev, [focusedWorkspaceId]: newOrder }));
-                      }}
-                      forceShowTrigger
-                      isOpen={isFocusedWorkspaceMenuOpen}
-                      onOpenChange={setIsFocusedWorkspaceMenuOpen}
-                      onRename={() => showRenameModal(focusedWorkspaceItem)}
-                      onDelete={() => showDeleteModal(focusedWorkspaceItem)}
-                    />
-                  )}
-                </div>
-              </div>
-              <div className="flex justify-between gap-1 p-(--padding-sm)">
-                <SidebarSearchField value={filterInputValue} isDisabled={false} onChange={setFilterInputValue} />
-              </div>
-            </div>
-          ) : (
-            <div className="flex justify-between gap-1 p-(--padding-sm)">
-              <SidebarSearchField
-                value={filterInputValue}
-                isDisabled={organizationProjects.length === 0}
-                onChange={setFilterInputValue}
-              />
-              {isKonnectOrganization ? (
-                <KonnectSyncActionsRow {...konnectSyncBar} />
-              ) : (
-                !isScratchPadOrganization && <NewProjectButton onPress={onCreateProject} />
-              )}
-            </div>
-          )}
-
-          {isKonnectOrganization && <KonnectSyncProgressLine {...konnectSyncBar} />}
-
-          <div
-            ref={parentRef}
-            className="group/tree flex-1 overflow-y-auto pb-(--padding-sm)"
-            data-testid="project-navigation-tree-container"
-            onKeyDownCapture={(e: React.KeyboardEvent) => {
-              if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Delete') {
-                return;
-              }
-              const active = document.activeElement;
-              if (!(active instanceof HTMLElement)) {
-                return;
-              }
-              // Only act when the row itself is focused, not an inner control (button/input).
-              const rowEl = active.closest('[data-key]');
-              if (!rowEl || rowEl !== active) {
-                return;
-              }
-              if (e.key === 'Delete') {
-                const { focusedItem } = getFocusedItem();
-                if (
-                  !focusedItem ||
-                  (focusedItem.kind !== 'project' &&
-                    focusedItem.kind !== 'workspace' &&
-                    focusedItem.kind !== 'collectionChild' &&
-                    focusedItem.kind !== 'pinnedRequest')
-                ) {
-                  return;
-                }
-                e.preventDefault();
-                e.stopPropagation();
-                showDeleteModal(focusedItem);
-                return;
-              }
-              const docId = (active.dataset.key || '').replace(/^pinned-request-/, '');
-              const item = visibleFlatItems.find(i => i.doc._id === docId && i.kind !== 'pinnedRequest');
-              if (!item) {
-                return;
-              }
-              // ArrowRight expands a collapsed item; ArrowLeft collapses an expanded one.
-              const expand = e.key === 'ArrowRight';
-              const isExpandable =
-                (item.kind === 'collectionChild' && models.requestGroup.isRequestGroup(item.doc)) ||
-                item.kind === 'project' ||
-                item.kind === 'workspace';
-              if (!isExpandable || item.collapsed !== expand) {
-                return;
-              }
-              e.preventDefault();
-              e.stopPropagation();
-              if (item.kind === 'collectionChild') {
-                toggleRequestGroups([docId], item.workspace, !expand);
-              } else {
-                toggleProjectOrWorkspace(docId);
-              }
-            }}
-          >
-            <div
-              key={focusedWorkspaceId ?? '__all__'}
-              className={
-                focusTransition === 'in'
-                  ? 'animate-[sidebar-focus-in_200ms_ease-out]'
-                  : focusTransition === 'out'
-                    ? 'animate-[sidebar-focus-out_200ms_ease-out]'
-                    : ''
-              }
-            >
-              <GridList
-                aria-label="Project Navigation Tree"
-                items={virtualizer.getVirtualItems()}
-                style={{ height: virtualizer.getTotalSize(), position: 'relative' }}
-                className="outline-hidden"
-                selectedKeys={selectedKeys}
-                onSelectionChange={setSelectedKeys}
-                selectionMode="single"
-                disabledKeys={pinnedHeaderKeys}
-                disabledBehavior="all"
-                dragAndDropHooks={sidebarDragAndDropHooks}
-              >
-                {virtualItem => {
-                  const item = visibleFlatItems[virtualItem.index];
-                  if (!item) return null;
-
-                  // Keep the focus ring on the targeted item while the create dropdown is open,
-                  // since keyboard focus has moved into the dropdown menu.
-                  const isShortcutTarget =
-                    isShortcutCreateOpen && shortcutTargetItemId === item.doc._id && item.kind !== 'pinnedRequest';
-
-                  return (
-                    <GridListItem
-                      key={getSidebarGridListItemId(item)}
-                      id={getSidebarGridListItemId(item)}
-                      data-node-type={item.kind}
-                      data-parent-id={getSidebarItemParentId(item)}
-                      data-index={virtualItem.index}
-                      textValue={item.doc.name || item.kind}
-                      onAuxClick={e => {
-                        if (e.button === 1 && item.kind === 'collectionChild') {
-                          e.preventDefault();
+                  onPress={async e => {
+                    const docId = item.doc._id;
+                    if (item.kind === 'project') {
+                      if (routeInfo?.resourceId === docId) {
+                        toggleProjectOrWorkspace(docId);
+                      } else {
+                        !isScratchPad && navigate(`/organization/${organizationId}/project/${docId}`);
+                      }
+                    } else if (item.kind === 'workspace') {
+                      if (item.doc.scope === 'collection' && enableCollectionFocus) {
+                        // Narrow the sidebar into this collection's tree, and open it
+                        // in the main pane if it isn't already active.
+                        focusWorkspace(docId, item.project._id);
+                        if (routeInfo?.resourceId !== docId || routeInfo?.routeId === 'runner') {
                           tabNavigate(
                             {
                               organization: organizationId,
                               project: item.project,
-                              workspace: item.workspace,
+                              workspace: item.doc,
                               item: item.doc,
                             },
-                            { withTab: true, shouldNavigate: true, searchParams },
+                            { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
                           );
                         }
-                      }}
-                      onPress={async e => {
-                        const docId = item.doc._id;
-                        if (item.kind === 'project') {
-                          if (routeInfo?.resourceId === docId) {
-                            toggleProjectOrWorkspace(docId);
-                          } else {
-                            !isScratchPad && navigate(`/organization/${organizationId}/project/${docId}`);
-                          }
-                        } else if (item.kind === 'workspace') {
-                          if (item.doc.scope === 'collection' && enableCollectionFocus) {
-                            // Narrow the sidebar into this collection's tree, and open it
-                            // in the main pane if it isn't already active.
-                            focusWorkspace(docId, item.project._id);
-                            if (routeInfo?.resourceId !== docId || routeInfo?.routeId === 'runner') {
-                              tabNavigate(
-                                {
-                                  organization: organizationId,
-                                  project: item.project,
-                                  workspace: item.doc,
-                                  item: item.doc,
-                                },
-                                { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
-                              );
-                            }
-                          } else if (routeInfo?.resourceId === docId && routeInfo?.routeId !== 'runner') {
-                            toggleProjectOrWorkspace(docId);
-                          } else {
-                            tabNavigate(
-                              {
-                                organization: organizationId,
-                                project: item.project,
-                                workspace: item.doc,
-                                item: item.doc,
-                              },
-                              { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
-                            );
-                          }
-                          // Dismiss onboarding when user navigates to the highlighted environment
-                          if (docId === onboardingEnvWorkspaceId) {
-                            dismissEnvOnboarding();
-                          }
-                        } else if (item.kind === 'emptyCollection') {
-                          const emptyCollectionWorkspace = item.workspace;
-                          if (emptyCollectionWorkspace) {
-                            focusWorkspace(emptyCollectionWorkspace._id, item.project._id);
-                            tabNavigate(
-                              {
-                                organization: organizationId,
-                                project: item.project,
-                                workspace: emptyCollectionWorkspace,
-                                item: emptyCollectionWorkspace,
-                              },
-                              { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
-                            );
-                          }
-                        } else if (item.kind === 'collectionChild' || item.kind === 'pinnedRequest') {
-                          // Clicking anything inside a collection (folder, request, etc.) focuses it.
-                          // Guard so re-clicking within an already-focused collection doesn't replay the transition.
-                          if (enableCollectionFocus && focusedWorkspaceId !== item.workspace._id) {
-                            focusWorkspace(item.workspace._id, item.project._id);
-                          }
-                          if (
-                            routeInfo?.resourceId === docId &&
-                            models.requestGroup.isRequestGroupId(docId) &&
-                            routeInfo?.routeId !== 'runner'
-                          ) {
-                            toggleRequestGroups([docId], item.workspace);
-                          } else {
-                            tabNavigate(
-                              {
-                                organization: organizationId,
-                                project: item.project,
-                                workspace: item.workspace,
-                                item: item.doc,
-                              },
-                              { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
-                            );
-                          }
+                      } else if (routeInfo?.resourceId === docId && routeInfo?.routeId !== 'runner') {
+                        toggleProjectOrWorkspace(docId);
+                      } else {
+                        tabNavigate(
+                          {
+                            organization: organizationId,
+                            project: item.project,
+                            workspace: item.doc,
+                            item: item.doc,
+                          },
+                          { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                        );
+                      }
+                    } else if (item.kind === 'emptyCollection') {
+                      const emptyCollectionWorkspace = item.workspace;
+                      if (emptyCollectionWorkspace) {
+                        focusWorkspace(emptyCollectionWorkspace._id, item.project._id);
+                        tabNavigate(
+                          {
+                            organization: organizationId,
+                            project: item.project,
+                            workspace: emptyCollectionWorkspace,
+                            item: emptyCollectionWorkspace,
+                          },
+                          { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                        );
+                      }
+                    } else if (item.kind === 'collectionChild' || item.kind === 'pinnedRequest') {
+                      // Clicking anything inside a collection (folder, request, etc.) focuses it.
+                      // Guard so re-clicking within an already-focused collection doesn't replay the transition.
+                      if (enableCollectionFocus && focusedWorkspaceId !== item.workspace._id) {
+                        focusWorkspace(item.workspace._id, item.project._id);
+                      }
+                      if (
+                        routeInfo?.resourceId === docId &&
+                        models.requestGroup.isRequestGroupId(docId) &&
+                        routeInfo?.routeId !== 'runner'
+                      ) {
+                        toggleRequestGroups([docId], item.workspace);
+                      } else {
+                        tabNavigate(
+                          {
+                            organization: organizationId,
+                            project: item.project,
+                            workspace: item.workspace,
+                            item: item.doc,
+                          },
+                          { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                        );
+                      }
+                    }
+                  }}
+                  className={`group rounded-xs outline-hidden select-none data-focus-visible:z-10 data-focus-visible:ring-2 data-focus-visible:ring-(--color-surprise) data-focus-visible:ring-inset ${isShortcutTarget ? 'z-10 ring-2 ring-(--color-surprise) ring-inset' : ''}`}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: `${virtualItem.size}px`,
+                    transform: `translateY(${virtualItem.start}px)`,
+                  }}
+                >
+                  {item.kind === 'project' && (
+                    <ProjectNode
+                      item={item}
+                      onToggle={toggleProjectOrWorkspace}
+                      storageRules={storageRules}
+                      sortOrder={projectWorkspaceSortOrder[item.doc._id] || 'type-manual'}
+                      onSortOrderChange={newSortOrder =>
+                        setProjectWorkspaceSortOrder(prev => {
+                          const newProjectWorkspaceSortOrder = { ...prev, [item.doc._id]: newSortOrder };
+                          return newProjectWorkspaceSortOrder;
+                        })
+                      }
+                      onDelete={() => showDeleteModal(item)}
+                    />
+                  )}
+
+                  {item.kind === 'workspace' && (
+                    <WorkspaceNode
+                      item={item}
+                      onToggle={toggleProjectOrWorkspace}
+                      sortOrder={collectionSortOrders[item.doc._id] || 'type-manual'}
+                      onSortOrderChange={newSortOder => {
+                        if (item.doc.scope === 'collection') {
+                          setCollectionSortOrders(prev => {
+                            const newCollectionSortOrders = { ...prev, [item.doc._id]: newSortOder };
+                            return newCollectionSortOrders;
+                          });
                         }
                       }}
-                      className={`group rounded-xs outline-hidden select-none data-focus-visible:z-10 data-focus-visible:ring-2 data-focus-visible:ring-(--color-surprise) data-focus-visible:ring-inset ${isShortcutTarget ? 'z-10 ring-2 ring-(--color-surprise) ring-inset' : ''}`}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        height: `${virtualItem.size}px`,
-                        transform: `translateY(${virtualItem.start}px)`,
-                      }}
-                    >
-                      {item.kind === 'project' && (
-                        <ProjectNode
-                          item={item}
-                          onToggle={toggleProjectOrWorkspace}
-                          storageRules={storageRules}
-                          sortOrder={projectWorkspaceSortOrder[item.doc._id] || 'type-manual'}
-                          onSortOrderChange={newSortOrder =>
-                            setProjectWorkspaceSortOrder(prev => {
-                              const newProjectWorkspaceSortOrder = { ...prev, [item.doc._id]: newSortOrder };
-                              return newProjectWorkspaceSortOrder;
-                            })
-                          }
-                          onDelete={() => showDeleteModal(item)}
-                        />
-                      )}
+                      onRename={() => showRenameModal(item)}
+                      onDelete={() => showDeleteModal(item)}
+                    />
+                  )}
 
-                      {item.kind === 'workspace' && (
-                        <WorkspaceNode
-                          item={item}
-                          onToggle={toggleProjectOrWorkspace}
-                          sortOrder={collectionSortOrders[item.doc._id] || 'type-manual'}
-                          onSortOrderChange={newSortOder => {
-                            if (item.doc.scope === 'collection') {
-                              setCollectionSortOrders(prev => {
-                                const newCollectionSortOrders = { ...prev, [item.doc._id]: newSortOder };
-                                return newCollectionSortOrders;
-                              });
-                            }
-                          }}
-                          highlighted={item.doc._id === onboardingEnvWorkspaceId}
-                          nodeRef={item.doc._id === onboardingEnvWorkspaceId ? setEnvOnboardingNode : undefined}
-                          onRename={() => showRenameModal(item)}
-                          onDelete={() => showDeleteModal(item)}
-                        />
-                      )}
+                  {item.kind === 'pinnedHeader' && <PinnedHeaderNode depthOffset={treeDepthOffset} />}
 
-                      {item.kind === 'pinnedHeader' && <PinnedHeaderNode depthOffset={treeDepthOffset} />}
+                  {(item.kind === 'collectionChild' || item.kind === 'pinnedRequest') && (
+                    <RequestNode
+                      item={item}
+                      onToggleFolder={toggleRequestGroups}
+                      depthOffset={treeDepthOffset}
+                      onRename={() => showRenameModal(item)}
+                      onDelete={() => showDeleteModal(item)}
+                      apiSpec={collectionByWorkspaceIds.get(item.workspace._id)?.data.apiSpec}
+                    />
+                  )}
 
-                      {(item.kind === 'collectionChild' || item.kind === 'pinnedRequest') && (
-                        <RequestNode
-                          item={item}
-                          onToggleFolder={toggleRequestGroups}
-                          depthOffset={treeDepthOffset}
-                          onRename={() => showRenameModal(item)}
-                          onDelete={() => showDeleteModal(item)}
-                          apiSpec={collectionByWorkspaceIds.get(item.workspace._id)?.data.apiSpec}
-                        />
-                      )}
-
-                      {item.kind === 'emptyProject' ||
-                      item.kind === 'emptyCollection' ||
-                      item.kind === 'emptyFolder' ? (
-                        <EmptyNode item={item} storageRules={storageRules} depthOffset={treeDepthOffset} />
-                      ) : null}
-                    </GridListItem>
-                  );
-                }}
-              </GridList>
-            </div>
-          </div>
-          {shortcutTargetItem && (
-            <SidebarShortcutActionsDropdown
-              target={shortcutTargetItem}
-              storageRules={storageRules}
-              isOpen={isShortcutCreateOpen}
-              onOpenChange={setIsShortcutCreateOpen}
-              triggerRef={shortcutCreateTriggerRef}
-              onWorkspaceCreated={(newWorkspaceId, newWorkspace) => {
-                const projectId =
-                  shortcutTargetItem.kind === 'workspace' ? shortcutTargetItem.project._id : shortcutTargetItem.doc._id;
-                const targetWorkspaceId = shortcutTargetItem.kind === 'workspace' ? shortcutTargetItem.doc._id : null;
-                // Reorder the new workspace to be after the focus workspace or project
-                handleLocalWorkspaceReorder(projectId, projectId, newWorkspaceId, targetWorkspaceId, 'after');
-                if (newWorkspace) {
-                  navigate(
-                    `${href('/organization/:organizationId/project/:projectId/workspace/:workspaceId', {
-                      organizationId,
-                      projectId,
-                      workspaceId: newWorkspaceId,
-                    })}/${models.workspace.scopeToActivity(newWorkspace.scope)}`,
-                  );
-                }
-              }}
-            />
-          )}
-        </>
-      )}
-
-      {/* Outside the branch above on purpose: this hosts the Konnect settings modal, and the
-          intro branch's "Configure" button is what opens it. Nesting it in the else branch made
-          that button set state nothing rendered, which is unrecoverable for an organization that
-          has Konnect projects but no PAT. */}
-      {isKonnectOrganization && <KonnectSyncResultPanel {...konnectSyncBar} />}
-
-      {onboardingEnvWorkspaceId && envOnboardingNode && (
-        <KonnectEnvOnboarding triggerElement={envOnboardingNode} onDismiss={dismissEnvOnboarding} />
+                  {item.kind === 'emptyProject' || item.kind === 'emptyCollection' || item.kind === 'emptyFolder' ? (
+                    <EmptyNode item={item} storageRules={storageRules} depthOffset={treeDepthOffset} />
+                  ) : null}
+                </GridListItem>
+              );
+            }}
+          </GridList>
+        </div>
+      </div>
+      {shortcutTargetItem && (
+        <SidebarShortcutActionsDropdown
+          target={shortcutTargetItem}
+          storageRules={storageRules}
+          isOpen={isShortcutCreateOpen}
+          onOpenChange={setIsShortcutCreateOpen}
+          triggerRef={shortcutCreateTriggerRef}
+          onWorkspaceCreated={(newWorkspaceId, newWorkspace) => {
+            const projectId =
+              shortcutTargetItem.kind === 'workspace' ? shortcutTargetItem.project._id : shortcutTargetItem.doc._id;
+            const targetWorkspaceId = shortcutTargetItem.kind === 'workspace' ? shortcutTargetItem.doc._id : null;
+            // Reorder the new workspace to be after the focus workspace or project
+            handleLocalWorkspaceReorder(projectId, projectId, newWorkspaceId, targetWorkspaceId, 'after');
+            if (newWorkspace) {
+              navigate(
+                `${href('/organization/:organizationId/project/:projectId/workspace/:workspaceId', {
+                  organizationId,
+                  projectId,
+                  workspaceId: newWorkspaceId,
+                })}/${models.workspace.scopeToActivity(newWorkspace.scope)}`,
+              );
+            }
+          }}
+        />
       )}
       {showSidebarFocusOnboarding && focusedWorkspaceHeaderNode && (
         <SidebarFocusOnboarding triggerElement={focusedWorkspaceHeaderNode} onDismiss={dismissSidebarFocusOnboarding} />

@@ -92,12 +92,9 @@ const CommandPaletteCombobox = ({ close }: { close: () => void }) => {
     requestId: string;
   };
 
-  const { userSession } = useRootLoaderData()!;
   const setActiveEnvironmentFetcher = useSetActiveEnvironmentFetcher();
 
   const tabNavigate = useTabNavigate();
-
-  const accountId = userSession.accountId;
 
   const {
     results: searchResults,
@@ -106,7 +103,6 @@ const CommandPaletteCombobox = ({ close }: { close: () => void }) => {
     search,
     abort,
   } = useCommandSearch({
-    accountId,
     organizationId,
     projectId,
     workspaceId,

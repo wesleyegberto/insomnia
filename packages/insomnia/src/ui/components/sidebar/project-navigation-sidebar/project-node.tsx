@@ -6,7 +6,6 @@ import { Button } from 'react-aria-components';
 import { ProjectDropdown, type WorkspaceSortOrder } from '~/ui/components/dropdowns/sidebar-project-dropdown';
 
 import { Icon } from '../../icon';
-import { KonnectProjectIcon } from './konnect-project-icon/konnect-project-icon';
 import { ACTIVE_BORDER_CLASS, ICON_CLASS, ROW_CLASS, TOGGLE_BTN_CLASS } from './styles';
 import { type ProjectFlatItem } from './types';
 interface ProjectNodeProps {
@@ -53,19 +52,15 @@ export const ProjectNode = ({
         <Icon icon={collapsed ? 'chevron-right' : 'chevron-down'} className={ICON_CLASS} />
       </Button>
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-xs px-2 py-1 text-left transition-colors">
-        {doc.konnectControlPlaneId ? (
-          <KonnectProjectIcon konnectDeploymentType={doc.konnectDeploymentType} />
-        ) : (
-          <Icon
-            icon={
-              models.project.isRemoteProject(doc)
-                ? 'globe-americas'
-                : models.project.isGitProject(doc)
-                  ? ['fab', 'git-alt']
-                  : 'laptop'
-            }
-          />
-        )}
+        <Icon
+          icon={
+            models.project.isRemoteProject(doc)
+              ? 'globe-americas'
+              : models.project.isGitProject(doc)
+                ? ['fab', 'git-alt']
+                : 'laptop'
+          }
+        />
         <span className="min-w-0 flex-1 truncate text-base text-[rgb(var(--color-font-rgb),0.8)]">{projectName}</span>
       </div>
       {projectId !== models.project.SCRATCHPAD_PROJECT_ID && (
