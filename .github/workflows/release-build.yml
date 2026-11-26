@@ -432,15 +432,6 @@ jobs:
             packages/insomnia/dist/*.tar.gz
             packages/insomnia-inso/artifacts/*
 
-      - name: Upload source assets for Sentry
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: ${{ runner.os }}-${{ runner.arch }}-sentry
-          path: |
-            packages/insomnia/build/**/*.js
-            packages/insomnia/build/**/*.map
-            !packages/insomnia/build/yarn-standalone.js
-
   update-pull-request:
     if: startsWith(github.ref_name, 'release/')
     timeout-minutes: ${{ fromJSON(vars.GHA_DEFAULT_TIMEOUT) }}
