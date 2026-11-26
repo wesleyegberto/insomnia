@@ -21,7 +21,6 @@ import { RESOLUTION_SOURCE } from '~/sync/vcs/utils';
 import { showModal } from '~/ui/components/modals';
 import { AlertModal } from '~/ui/components/modals/alert-modal';
 
-import { AnalyticsEvent } from '../../analytics';
 import { MergeEditor } from '../.client/codemirror/merge-editor';
 import { DiffEditor } from '../diff-view-editor';
 import { Icon } from '../icon';
@@ -138,9 +137,6 @@ export const SyncMergeModal = forwardRef<SyncMergeModalHandle>((_, ref) => {
         onCancelUnresolvedRef.current = onCancelUnresolved;
         setIsOpen(true);
 
-        window.main.trackAnalyticsEvent({
-          event: AnalyticsEvent.syncConflictResolutionStart,
-        });
       },
     }),
     [reset],
@@ -312,18 +308,6 @@ export const SyncMergeModal = forwardRef<SyncMergeModalHandle>((_, ref) => {
                                   editorType === 'merge' ? RESOLUTION_SOURCE.MANUAL : RESOLUTION_SOURCE.CHOOSE,
                               })),
                             );
-                            // if at least one conflict.choose is theirsBlob, track conflict resolution complete as theirs
-                            if (conflicts?.some(conflict => conflict.choose === conflict.theirsBlob)) {
-                              window.main.trackAnalyticsEvent({
-                                event: AnalyticsEvent.syncConflictResolutionCompleteTheirs,
-                              });
-                            }
-                            // if at least one conflict.choose is mine, track conflict resolution complete as mine
-                            if (conflicts?.some(conflict => conflict.choose === conflict.mineBlob)) {
-                              window.main.trackAnalyticsEvent({
-                                event: AnalyticsEvent.syncConflictResolutionCompleteMine,
-                              });
-                            }
 
                             reset();
                           }}

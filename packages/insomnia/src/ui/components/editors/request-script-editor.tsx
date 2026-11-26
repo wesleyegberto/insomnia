@@ -23,7 +23,6 @@ interface Props {
   defaultValue: string;
   historyKey: string;
   className?: string;
-  onSnippetAdded?: (snippetName: string) => void;
 }
 
 const getEnvVar = 'insomnia.environment.get("variable_name");';
@@ -467,7 +466,7 @@ const snippetsMenus: SnippetMenuItem[] = [
   miscMenu,
 ];
 
-export const RequestScriptEditor: FC<Props> = ({ className, defaultValue, onChange, historyKey, onSnippetAdded }) => {
+export const RequestScriptEditor: FC<Props> = ({ className, defaultValue, onChange, historyKey }) => {
   const editorRef = useRef<CodeEditorHandle>(null);
 
   // Inserts at the line below the cursor and moves to the line beneath
@@ -482,7 +481,6 @@ export const RequestScriptEditor: FC<Props> = ({ className, defaultValue, onChan
 
     editorRef.current?.focus();
     editorRef.current?.setCursorLine(cursorRow + snippet.split('\n').length);
-    onSnippetAdded?.(snippet);
   };
 
   const requestScriptSnippets = autocompleteSnippets as Snippet[];

@@ -4,7 +4,6 @@ import type { z } from 'zod/v4';
 
 import { invariant } from '~/common/utils/invariant';
 import { safeToUseInsomniaFileNameWithExt } from '~/sync/git/insomnia-filename';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { createFetcherSubmitHook } from '~/ui/utils/router';
 
 import type { Route } from './+types/organization.$organizationId.project.$projectId.workspace.update';
@@ -59,9 +58,6 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
       url: mockServerUrl,
     });
 
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.mockEdit,
-    });
   }
 
   patch.name =

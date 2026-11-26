@@ -4,7 +4,6 @@ import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
 import { useParams } from 'react-router';
 
 import { AI_PLUGIN_NAME } from '~/common/constants';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { AISettings } from '~/ui/components/settings/ai-settings';
 import { CredentialsSettings } from '~/ui/components/settings/credentials';
 import { ScriptingSettings } from '~/ui/components/settings/scripting-settings';
@@ -95,10 +94,6 @@ export const SettingsModal = forwardRef<SettingsModalHandle, ModalProps>((props,
           onSelectionChange={key => {
             setDefaultTabKey(key.toString());
 
-            window.main.trackAnalyticsEvent({
-              event: AnalyticsEvent.preferencesViewed,
-              properties: { tab: key.toString() },
-            });
           }}
           aria-label="Settings"
           className="flex h-full w-full flex-1 flex-col"
@@ -247,8 +242,4 @@ SettingsModal.displayName = 'SettingsModal';
 export const showSettingsModal = (options?: { tab?: SettingsModalTabKey }) => {
   showModal(SettingsModal, options);
 
-  window.main.trackAnalyticsEvent({
-    event: AnalyticsEvent.preferencesViewed,
-    properties: { tab: options?.tab || 'general' },
-  });
 };

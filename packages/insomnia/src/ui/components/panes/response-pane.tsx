@@ -6,7 +6,6 @@ import { Button, Tab, TabList, TabPanel, Tabs, Toolbar } from 'react-aria-compon
 import { useFetcher, useParams } from 'react-router';
 
 import { bodyBufferToUtf8 } from '~/common/utils/utf8-bytes';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { KongLogo } from '~/ui/components/kong-logo';
 import { useOpenKonnectDebuggerTab } from '~/ui/hooks/use-insomnia-tab';
 import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
@@ -183,16 +182,6 @@ export const ResponsePane: FC<Props> = ({ activeRequestId }) => {
       <Tabs
         aria-label="Request group tabs"
         className="flex h-full w-full flex-1 flex-col"
-        onSelectionChange={key => {
-          if (key === 'mock-response') {
-            window.main.trackAnalyticsEvent({
-              event: AnalyticsEvent.responseToMockClicked,
-              properties: {
-                source: 'Response Pane Tab',
-              },
-            });
-          }
-        }}
       >
         <TabList
           className="flex h-(--line-height-sm) w-full shrink-0 items-center overflow-x-auto border-b border-solid border-b-(--hl-md) bg-(--color-bg)"
@@ -285,9 +274,6 @@ export const ResponsePane: FC<Props> = ({ activeRequestId }) => {
           <ErrorBoundary key={activeResponse._id} errorClassName="font-error pad text-center">
             <ResponseHeadersViewer
               headers={activeResponse.headers}
-              onCopyAll={() => {
-                window.main.trackAnalyticsEvent({ event: AnalyticsEvent.responseHeadersCopyAllClicked });
-              }}
             />
           </ErrorBoundary>
         </TabPanel>

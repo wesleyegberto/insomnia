@@ -31,7 +31,6 @@ import type { CreateRequestType } from '~/ui/hooks/use-request';
 import { plugins } from '~/ui/plugins/renderer-bridge';
 
 import { getProductName, SORT_ORDERS, type SortOrder, sortOrderName } from '../../../common/constants';
-import { AnalyticsEvent } from '../../analytics';
 import { DropdownHint } from '../base/dropdown/dropdown-hint';
 import { Icon } from '../icon';
 import { showError, showModal } from '../modals';
@@ -274,10 +273,6 @@ export const SidebarWorkspaceDropdown = ({
         name: 'Export',
         icon: 'file-export',
         action: () => {
-          window.main.trackAnalyticsEvent({
-            event: AnalyticsEvent.exportStarted,
-            properties: { source: `${workspace.scope}-list` },
-          });
           if (workspace.scope === 'mock-server') {
             return exportMockServerToFile(workspace);
           }
@@ -330,10 +325,6 @@ export const SidebarWorkspaceDropdown = ({
         name: 'Export',
         icon: 'file-export',
         action: () => {
-          window.main.trackAnalyticsEvent({
-            event: AnalyticsEvent.exportStarted,
-            properties: { source: `${workspace.scope}-list` },
-          });
           if (workspace.scope === 'mock-server') {
             return exportMockServerToFile(workspace);
           }

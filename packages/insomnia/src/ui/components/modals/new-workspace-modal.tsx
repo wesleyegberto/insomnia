@@ -31,7 +31,6 @@ import { UnsavedChangesGuard } from '~/ui/components/unsaved-changes-guard';
 import { useAIFeatureStatus } from '~/ui/hooks/use-organization-features';
 
 import { safeToUseInsomniaFileName, safeToUseInsomniaFileNameWithExt } from '../../../sync/git/insomnia-filename';
-import { AnalyticsEvent } from '../../analytics';
 import { Icon } from '../icon';
 import { NewRepoFolderPopover } from './new-repo-folder-popover';
 import {
@@ -173,14 +172,6 @@ export const NewWorkspaceModal = ({
       gitRepoTreeFetcher.load({ projectId: project._id });
     }
   }, [gitRepoTreeFetcher, isOpen, project]);
-
-  useEffect(() => {
-    if (isOpen && scope === models.workspace.WorkspaceScopeKeys.mockServer) {
-      window.main.trackAnalyticsEvent({
-        event: AnalyticsEvent.mockCreateModalOpened,
-      });
-    }
-  }, [isOpen, scope]);
 
   const createNewWorkspace = () => {
     createNewWorkspaceFetcher.submit({

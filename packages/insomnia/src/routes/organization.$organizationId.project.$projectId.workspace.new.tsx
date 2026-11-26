@@ -9,11 +9,7 @@ import type { MockRouteData } from '~/common/plugins/types';
 import { invariant } from '~/common/utils/invariant';
 import { safeToUseInsomniaFileNameWithExt } from '~/sync/git/insomnia-filename';
 import { isSafeRepoFolderPath } from '~/sync/git/repo-folder-path';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { showToast } from '~/ui/components/toast-notification';
-import { trackCioEvent } from '~/ui/hooks/use-cio';
-import { maybeLatchRequestThreshold } from '~/ui/utils/first-request-latch';
-import { recordAction } from '~/ui/utils/record-action';
 import { createFetcherSubmitHook } from '~/ui/utils/router';
 
 import type { Route } from './+types/organization.$organizationId.project.$projectId.workspace.new';
@@ -131,7 +127,6 @@ export async function clientAction({ request, params }: Route.ClientActionArgs) 
         organizationId,
         projectId,
         name,
-        workspaceData.source,
       );
 
       if (mockServerError) {
@@ -156,9 +151,6 @@ export async function clientAction({ request, params }: Route.ClientActionArgs) 
         description: '',
       });
 
-      window.main.trackAnalyticsEvent({
-        event: AnalyticsEvent.mcpClientAdded,
-      });
     }
 
     // Create default env, cookie jar, and meta
@@ -167,31 +159,6 @@ export async function clientAction({ request, params }: Route.ClientActionArgs) 
     await services.workspaceMeta.getOrCreateByParentId(workspace._id);
 
     await database.flushChanges(flushId);
-
-    let event = AnalyticsEvent.documentCreate;
-    let environmentType: string | undefined;
-
-    if (models.workspace.isCollection(workspace)) {
-      event = AnalyticsEvent.collectionCreate;
-    } else if (models.workspace.isEnvironment(workspace)) {
-      event = AnalyticsEvent.environmentCreate;
-      const environment = await services.environment.getById(workspace._id);
-      environmentType = environment?.isPrivate ? 'private' : 'global';
-    } else if (scope === 'mcp') {
-      event = AnalyticsEvent.mcpClientWorkspaceCreate;
-    }
-
-    window.main.trackAnalyticsEvent({
-      event: event,
-      properties: {
-        ...(environmentType && { type: environmentType }),
-        ...(workspaceData.source && { source: workspaceData.source }),
-      },
-    });
-
-    if (event === AnalyticsEvent.documentCreate) {
-      recordAction('document_created');
-    }
 
     if (workspaceData.withRequest) {
       const activeRequestId = (
@@ -204,26 +171,6 @@ export async function clientAction({ request, params }: Route.ClientActionArgs) 
       )._id;
 
       services.stats.incrementCreatedRequests();
-      // Keep graduation in sync with requests created via this path too (fire-and-forget,
-      // idempotent — see maybeLatchRequestThreshold).
-      services.stats.get().then(stats => maybeLatchRequestThreshold(stats.createdRequests));
-
-      const requestCreatedProperties = {
-        requestType: 'HTTP',
-        request_url_length: 0,
-        ...(workspaceData.source && { source: workspaceData.source }),
-      };
-      window.main.trackAnalyticsEvent({
-        event: AnalyticsEvent.requestCreated,
-        properties: requestCreatedProperties,
-      });
-
-      // Send to Customer.io directly so the event is tied to the identified
-      // user's email-bearing profile (only fires when logged in). See INS-2678.
-      trackCioEvent(AnalyticsEvent.requestCreated, requestCreatedProperties);
-
-      recordAction('request_created');
-
       if (!redirectAfterCreate) {
         return {
           workspaceId: workspace._id,
@@ -299,7 +246,6 @@ async function createMockServer(
   organizationId: string,
   projectId: string,
   name: string,
-  source?: string,
 ): Promise<string | undefined> {
   try {
     const mockServerType = workspaceData.mockServerType!;
@@ -325,8 +271,6 @@ async function createMockServer(
     })}/mock-server`;
 
     const modelConfig = await window.main.llm.getCurrentConfig();
-
-    const generationStartTime = Date.now();
 
     if (workspaceData.mockServerCreationType === 'ai') {
       let openapiSpec: string | undefined;
@@ -375,22 +319,6 @@ async function createMockServer(
     }
 
     await database.flushChanges(flushId);
-
-    const generationDurationMs = Date.now() - generationStartTime;
-
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.mockCreate,
-      properties: {
-        provider: (modelConfig && modelConfig.backend) || '',
-        model: (modelConfig && modelConfig.model) || '',
-        hosting: workspaceData.mockServerType || '',
-        generation: workspaceData.mockServerCreationType || '',
-        generation_from: workspaceData.apiSpecContents ? 'design_doc' : workspaceData.mockServerSpecSource || '',
-        dynamic_responses: workspaceData.mockServerDynamicResponses ? 'yes' : 'no',
-        generation_duration_seconds: generationDurationMs / 1000,
-        ...(source && { source }),
-      },
-    });
 
     showToast(
       {

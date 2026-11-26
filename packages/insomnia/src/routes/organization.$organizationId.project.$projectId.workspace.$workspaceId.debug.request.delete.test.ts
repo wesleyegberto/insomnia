@@ -1,6 +1,5 @@
 /**
  * Tests run against the in-memory NeDB initialized by setup-vitest.ts.
- * window.main is stubbed globally so trackAnalyticsEvent calls don't throw.
  */
 import { initDatabase, services } from 'insomnia-data';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,8 +10,6 @@ import { clientAction } from './organization.$organizationId.project.$projectId.
 
 const ORG_ID = 'org_1';
 const PROJECT_ID = 'proj_1';
-
-const trackAnalyticsEvent = vi.fn();
 
 // Builds the (params, request) pair `clientAction` expects. `useRequestDeleteActionFetcher`
 // always submits to the fixed `.../debug/request/delete` action URL (the id only ever
@@ -33,7 +30,6 @@ describe('debug.request.delete clientAction', () => {
   beforeEach(async () => {
     // Re-init with fresh in-memory NeDB buckets — clean slate for every test.
     await initDatabase(mainDatabase, { inMemoryOnly: true }, true);
-    vi.stubGlobal('window', { main: { trackAnalyticsEvent } });
   });
 
   afterEach(() => {

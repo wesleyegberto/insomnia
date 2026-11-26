@@ -24,7 +24,6 @@ import type { SortOrder } from '~/common/constants';
 import { scopeToBgColorMap, scopeToIconMap, scopeToTextColorMap } from '~/common/get-workspace-label';
 import { sortMethodMap } from '~/common/sorting';
 import { useProjectDeleteActionFetcher } from '~/routes/organization.$organizationId.project.$projectId.delete';
-import { AnalyticsEvent } from '~/ui/analytics';
 import type { WorkspaceSortOrder } from '~/ui/components/dropdowns/sidebar-project-dropdown';
 import { SidebarShortcutActionsDropdown } from '~/ui/components/dropdowns/sidebar-shortcut-actions-dropdown';
 import { SidebarWorkspaceDropdown } from '~/ui/components/dropdowns/sidebar-workspace-dropdown';
@@ -164,17 +163,6 @@ const ProjectNavigationSidebarInner = (
   // The active project can't answer this while no project is selected, so gate the create-project
   // affordance on the organization instead — the Scratch Pad organization never accepts new ones.
   const isScratchPadOrganization = models.organization.isScratchpadOrganizationId(organizationId);
-
-  useEffect(() => {
-    if (projectNavigationSidebarFilter) {
-      window.main.trackAnalyticsEvent({
-        event: AnalyticsEvent.projectListFiltered,
-        properties: {
-          project_id: activeProjectId,
-        },
-      });
-    }
-  }, [projectNavigationSidebarFilter, activeProjectId]);
 
   const flatItems = useMemo<FlatItem[]>(() => {
     const buildWorkspaceAndCollectionData = (): FlatItem[] => {
@@ -742,13 +730,6 @@ const ProjectNavigationSidebarInner = (
       }
 
       event.preventDefault();
-      window.main.trackAnalyticsEvent({
-        event: AnalyticsEvent.keyboardShortcutUsed,
-        properties: {
-          source: 'navigation-sidebar',
-          action: 'showCreateDropdown',
-        },
-      });
 
       const targetId = targetItem.doc._id;
       const targetIndex = visibleFlatItems.findIndex(item => item.doc._id === targetId);
@@ -779,13 +760,6 @@ const ProjectNavigationSidebarInner = (
       }
 
       event.preventDefault();
-      window.main.trackAnalyticsEvent({
-        event: AnalyticsEvent.keyboardShortcutUsed,
-        properties: {
-          source: 'navigation-sidebar',
-          action: 'rename',
-        },
-      });
 
       const targetKey = getSidebarGridListItemId(targetItem);
       // scroll to focused item if it is not currently visible
@@ -953,13 +927,6 @@ const ProjectNavigationSidebarInner = (
                 }
                 e.preventDefault();
                 e.stopPropagation();
-                window.main.trackAnalyticsEvent({
-                  event: AnalyticsEvent.keyboardShortcutUsed,
-                  properties: {
-                    source: 'navigation-sidebar',
-                    action: 'deleteItem',
-                  },
-                });
                 showDeleteModal(focusedItem);
                 return;
               }
@@ -1045,11 +1012,6 @@ const ProjectNavigationSidebarInner = (
                           if (routeInfo?.resourceId === docId) {
                             toggleProjectOrWorkspace(docId);
                           } else {
-                            !isScratchPad &&
-                              window.main.trackAnalyticsEvent({
-                                event: AnalyticsEvent.projectSwitched,
-                                properties: { project_id: docId },
-                              });
                             !isScratchPad && navigate(`/organization/${organizationId}/project/${docId}`);
                           }
                         } else if (item.kind === 'workspace') {

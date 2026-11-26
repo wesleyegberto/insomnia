@@ -289,9 +289,6 @@ const main: Window['main'] = {
   curl,
   secretStorage,
   electronStorage,
-  trackAnalyticsEvent: options => ipcRenderer.send('trackAnalyticsEvent', options),
-  trackPageView: options => ipcRenderer.send('trackPageView', options),
-  setCurrentOrganizationId: organizationId => ipcRenderer.send('analytics.setOrganizationId', organizationId),
   showNunjucksContextMenu: options => ipcRenderer.send('show-nunjucks-context-menu', options),
   showContextMenu: options => ipcRenderer.send('showContextMenu', options),
   database: {

@@ -33,7 +33,6 @@ import { sortMethodMap } from '~/common/sorting';
 import { invariant } from '~/common/utils/invariant';
 import { useProjectLoaderData, useProjectRouteContext } from '~/routes/organization.$organizationId.project.$projectId';
 import { useWorkspaceNewActionFetcher } from '~/routes/organization.$organizationId.project.$projectId.workspace.new';
-import { AnalyticsEvent, trackOnceDaily } from '~/ui/analytics';
 import { WorkspaceCardDropdown } from '~/ui/components/dropdowns/workspace-card-dropdown';
 import { ErrorBoundary } from '~/ui/components/error-boundary';
 import { FirstRequestCreation } from '~/ui/components/first-request-creation';
@@ -336,9 +335,6 @@ const Component = ({ loaderData }: Route.ComponentProps) => {
                   value={workspaceListFilter}
                   onChange={filter => {
                     setWorkspaceListFilter(filter);
-                    if (filter.trim() !== '') {
-                      trackOnceDaily(AnalyticsEvent.homepageFiltered);
-                    }
                   }}
                 >
                   <Input
@@ -435,12 +431,6 @@ const Component = ({ loaderData }: Route.ComponentProps) => {
 
                 <Button
                   onPress={() => {
-                    window.main.trackAnalyticsEvent({
-                      event: AnalyticsEvent.importStarted,
-                      properties: {
-                        source: 'project',
-                      },
-                    });
                     setImportModalType('file');
                   }}
                   aria-label="Import"
@@ -622,9 +612,6 @@ const Component = ({ loaderData }: Route.ComponentProps) => {
                 newWorkspaceModalState.source === 'first-request-pane'
               ) {
                 setSelectedCollectionId(workspaceId);
-                window.main.trackAnalyticsEvent({
-                  event: AnalyticsEvent.firstRequestPaneCollectionChanged,
-                });
               }
             }}
             redirectAfterCreate={newWorkspaceModalState.redirect}

@@ -7,7 +7,6 @@ import { getProductName } from 'insomnia/src/common/constants';
 import { getWorkspaceLabel } from 'insomnia/src/common/get-workspace-label';
 import { getInsomniaV5DataExport } from 'insomnia/src/common/insomnia-v5';
 import { isNotNullOrUndefined } from 'insomnia/src/common/misc';
-import { AnalyticsEvent } from 'insomnia/src/ui/analytics';
 import { Icon } from 'insomnia/src/ui/components/icon';
 import { showError, showModal } from 'insomnia/src/ui/components/modals';
 import { AskModal } from 'insomnia/src/ui/components/modals/ask-modal';
@@ -216,7 +215,6 @@ export const exportProjectToFile = (activeProjectName: string, workspacesForActi
             throw new Error(`selected export format "${selectedFormat}" is invalid`);
           }
         }
-        window.main.trackAnalyticsEvent({ event: AnalyticsEvent.exportCompleted });
       } catch (err) {
         showError({
           title: 'Export Failed',
@@ -244,10 +242,6 @@ export const exportMockServerToFile = async (workspace: Workspace) => {
       includePrivateEnvironments: false,
     });
     await writeExportedFileToFileSystem(fileName, stringifiedExport);
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.dataExport,
-      properties: { type: 'yaml', scope: 'mock-server' },
-    });
   } catch (err) {
     showError({
       title: 'Export Failed',
@@ -284,10 +278,6 @@ export const exportGlobalEnvironmentToFile = async (workspace: Workspace) => {
       includePrivateEnvironments: shouldExportPrivateEnvironments,
     });
     await writeExportedFileToFileSystem(fileName, stringifiedExport);
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.dataExport,
-      properties: { type: 'yaml', scope: 'environment' },
-    });
   } catch (err) {
     showError({
       title: 'Export Failed',
@@ -362,7 +352,6 @@ export const exportRequestsToFile = (
           }
         }
         await writeExportedFileToFileSystem(fileName, stringifiedExport);
-        window.main.trackAnalyticsEvent({ event: AnalyticsEvent.dataExport, properties: { type: selectedFormat } });
       } catch (err) {
         showError({
           title: 'Export Failed',
@@ -432,10 +421,6 @@ export const exportSpecificationToFile = async (workspace: Workspace) => {
 
       try {
         await writeExportedFileToFileSystem(fileName, specification);
-        window.main.trackAnalyticsEvent({
-          event: AnalyticsEvent.dataExport,
-          properties: { type: selectedFormat, scope: workspace.scope },
-        });
       } catch {
         showError({
           title: 'Export Failed',
@@ -461,10 +446,6 @@ export const exportMcpClientToFile = async (workspace: Workspace) => {
       includePrivateEnvironments: false,
     });
     await writeExportedFileToFileSystem(fileName, stringifiedExport);
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.dataExport,
-      properties: { type: 'yaml', scope: 'mcp' },
-    });
   } catch (err) {
     showError({
       title: 'Export Failed',
@@ -821,9 +802,6 @@ export const ImportExport: FC<Props> = ({ hideSettingsModal, onModalChange }) =>
             title: 'Export Complete',
             message: 'All your data have been successfully exported',
           });
-          window.main.trackAnalyticsEvent({
-            event: AnalyticsEvent.exportAllCollections,
-          });
         }}
         aria-label="Export all data"
       >
@@ -889,9 +867,6 @@ export const ImportExport: FC<Props> = ({ hideSettingsModal, onModalChange }) =>
                 showModal(AlertModal, {
                   title: 'Export Complete',
                   message: 'All your data have been successfully exported',
-                });
-                window.main.trackAnalyticsEvent({
-                  event: AnalyticsEvent.exportAllCollections,
                 });
               }}
               aria-label="Export all data"

@@ -22,7 +22,6 @@ import { invariant } from '~/common/utils/invariant';
 import { utf8ByteLength } from '~/common/utils/utf8-bytes';
 import { useRequestNewMockSendActionFetcher } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId.debug.request.new-mock-send';
 import { useMockRouteUpdateActionFetcher } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId.mock-server.mock-route.$mockRouteId.update';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { CodeEditor } from '~/ui/components/.client/codemirror/code-editor';
 import { Dropdown, DropdownItem, ItemContent } from '~/ui/components/base/dropdown';
 import { MockResponseHeadersEditor } from '~/ui/components/editors/mock-response-headers-editor';
@@ -302,13 +301,7 @@ export const MockRouteRoute = () => {
                 mode={mockRoute.mimeType}
                 placeholder="..."
                 noLint={mockRoute.body?.includes('{{') && mockRoute.body?.includes('}}')}
-                updateFilter={filter => {
-                  if (filter) {
-                    window.main.trackAnalyticsEvent({
-                      event: AnalyticsEvent.filterCreatedResponseBody,
-                    });
-                  }
-                }}
+                updateFilter={() => {}}
               />
             ) : (
               <EmptyStatePane

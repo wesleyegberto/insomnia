@@ -31,7 +31,6 @@ import {
 } from '~/routes/git-credentials.complete-sign-in';
 import { useWorkspaceLoaderData } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId';
 import { useProjectNewActionFetcher } from '~/routes/organization.$organizationId.project.new';
-import { AnalyticsEvent, PENDING_IMPORT_ATTRIBUTION_KEY, trackImportEvent } from '~/ui/analytics';
 import { CopyButton } from '~/ui/components/base/copy-button';
 import { Link } from '~/ui/components/base/link';
 import { Icon } from '~/ui/components/icon';
@@ -443,17 +442,6 @@ const Root = () => {
         // Clean up the flag set during deep-link replay so it never leaks
         // into later modal evaluations within the same session.
         window.sessionStorage.removeItem('suppressWelcomeModals');
-
-        const importSource = params.source?.trim() || undefined;
-        const importSourceUrl = params.sourceUrl?.trim() || undefined;
-        const hasAttribution = !!(importSource || importSourceUrl);
-        if (hasAttribution) {
-          window.sessionStorage.setItem(
-            PENDING_IMPORT_ATTRIBUTION_KEY,
-            JSON.stringify({ importSource, importSourceUrl }),
-          );
-        }
-        trackImportEvent(AnalyticsEvent.importStarted, { source: 'import-url' });
 
         const resource = resolveImportDeepLink(params);
         if (!resource) {

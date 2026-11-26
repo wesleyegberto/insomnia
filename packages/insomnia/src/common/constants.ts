@@ -45,13 +45,6 @@ export const getAppBundlePlugins = () => appConfig.bundlePlugins;
 export const getAppEnvironment = () => env.INSOMNIA_ENV || process.env.INSOMNIA_ENV || 'production';
 export const isDevelopment = () => getAppEnvironment() === 'development';
 export const allowUpdatesInDev = () => Boolean(env.ALLOW_UPDATES_IN_DEV);
-export const getSegmentWriteKey = () =>
-  appConfig.segmentWriteKeys[isDevelopment() || env.PLAYWRIGHT_TEST ? 'development' : 'production'];
-export const getSentryDsn = () => appConfig.sentryDsn;
-export const getCioWriteKey = () =>
-  appConfig.cio[isDevelopment() || env.PLAYWRIGHT_TEST ? 'development' : 'production'].writeKey;
-export const getCioSiteId = () =>
-  appConfig.cio[isDevelopment() || env.PLAYWRIGHT_TEST ? 'development' : 'production'].siteId;
 // Must specify full `process.env.BUILD_DATE` here because esbuild define is a build-time replacement and won't inject to runtime
 export const getAppBuildDate = () => new Date((env.BUILD_DATE || process.env.BUILD_DATE) ?? '').toLocaleDateString();
 
@@ -120,8 +113,6 @@ export const getMockServiceBinURL = (mockServer: MockServer, path: string) => {
 };
 
 export const getAIServiceURL = () => env.INSOMNIA_AI_URL || 'https://ai-helper.insomnia.rest';
-// Customer.io CDP (analytics/in-app messaging) — see ui/hooks/use-cio.tsx
-export const getCioCdnUrl = () => 'https://cdp-eu.customer.io';
 export const getKonnectApiUrl = () => env.KONNECT_API_URL || 'api.konghq.com';
 export const getKonnectCloudOrigin = () =>
   (env.KONNECT_CLOUD_ORIGIN || 'https://cloud.konghq.com').replace(/\/+$/, '');

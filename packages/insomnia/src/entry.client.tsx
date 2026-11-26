@@ -33,9 +33,6 @@ import { showModal } from './ui/components/modals';
 import { AlertModal } from './ui/components/modals/alert-modal';
 import { PromptModal } from './ui/components/modals/prompt-modal';
 import { WrapperModal } from './ui/components/modals/wrapper-modal';
-import { initializeSentry } from './ui/sentry';
-
-initializeSentry();
 
 // Fetch the templating-db auth token once so it's available for every templating call in this window.
 setTemplatingDbAuthToken(await window.main.templatingDb.getAuthToken());
@@ -83,39 +80,6 @@ try {
 } catch (e) {
   console.log('[onboarding] Failed to parse session data', e);
 }
-
-// Workaround for iframe redirect issue caused by api.protocol.ts
-// Problem: The https protocol handler (registerInsomniaProtocols) intercepts all https requests
-// to solve CORS issues. However, when an iframe redirects from https://renderer.gist.build to
-// https://code.gist.build, the protocol handler auto-follows the redirect but the iframe's
-// location doesn't update. This causes the Customer.io SDK to fail origin validation.
-//
-// Solution: Intercept postMessage events from renderer.gist.build in the capture phase,
-// stop propagation, and re-dispatch with origin changed to code.gist.build. This makes
-// the SDK think the message came from the expected redirected URL.
-window.addEventListener(
-  'message',
-  (event: MessageEvent) => {
-    // If origin is renderer.gist.build (original URL), stop propagation and dispatch a new event
-    if (event.origin === 'https://renderer.gist.build') {
-      // Stop the original event from reaching other listeners
-      event.stopImmediatePropagation();
-
-      // Create and dispatch a new MessageEvent with modified origin
-      // Note: 'ports' property is read-only and cannot be set, but the SDK doesn't use it
-      const newEvent = new MessageEvent('message', {
-        data: event.data,
-        origin: 'https://code.gist.build',
-        lastEventId: event.lastEventId,
-        source: event.source,
-      });
-
-      window.dispatchEvent(newEvent);
-      return;
-    }
-  },
-  true, // Use capture phase to intercept before other listeners
-);
 
 // Check if a vault key is provided by an env variable (used by automated tests) and use it
 const insomniaVaultKey = getInsomniaVaultKey() || '';

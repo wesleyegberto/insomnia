@@ -157,7 +157,6 @@ export const WorkspaceEnvironmentsEditor = ({
           workspaceId,
           params: {
             isPrivate: false,
-            source: 'environment-editor',
           },
         });
       },
@@ -174,7 +173,6 @@ export const WorkspaceEnvironmentsEditor = ({
           workspaceId,
           params: {
             isPrivate: true,
-            source: 'environment-editor',
           },
         });
       },

@@ -18,7 +18,6 @@ import { plugins } from '~/ui/plugins/renderer-bridge';
 import { parseApiSpec } from '../../../common/api-specs';
 import { getProductName } from '../../../common/constants';
 import { getWorkspaceLabel } from '../../../common/get-workspace-label';
-import { AnalyticsEvent } from '../../analytics';
 import { useLoadingRecord } from '../../hooks/use-loading-record';
 import { Dropdown, DropdownItem, DropdownSection, ItemContent } from '../base/dropdown';
 import { Icon } from '../icon';
@@ -175,12 +174,6 @@ export const WorkspaceCardDropdown: FC<Props> = props => {
                 label="Import"
                 icon="file-import"
                 onClick={() => {
-                  window.main.trackAnalyticsEvent({
-                    event: AnalyticsEvent.importStarted,
-                    properties: {
-                      source: `${workspace.scope}-list`,
-                    },
-                  });
 
                   setIsImportModalOpen(true);
                 }}
@@ -192,12 +185,6 @@ export const WorkspaceCardDropdown: FC<Props> = props => {
               label="Export"
               icon="file-export"
               onClick={() => {
-                window.main.trackAnalyticsEvent({
-                  event: AnalyticsEvent.exportStarted,
-                  properties: {
-                    source: `${workspace.scope}-list`,
-                  },
-                });
 
                 if (workspace.scope === 'mock-server') {
                   return exportMockServerToFile(workspace);

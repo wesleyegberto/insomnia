@@ -216,7 +216,6 @@ export const ipcMainHandle = (
 ) => ipcMain.handle(channel, listener);
 export type MainOnChannels =
   | 'addExecutionStep'
-  | 'analytics.setOrganizationId'
   | 'applyUpdateAndRestart'
   | 'cancelCurlRequest'
   | 'clear'
@@ -254,8 +253,6 @@ export type MainOnChannels =
   | 'socketIO.event.off'
   | 'socketIO.event.on'
   | 'startExecution'
-  | 'trackPageView'
-  | 'trackAnalyticsEvent'
   | 'updateLatestStepName'
   | 'webSocket.close'
   | 'webSocket.closeAll'

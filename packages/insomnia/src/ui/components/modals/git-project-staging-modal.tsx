@@ -55,7 +55,6 @@ import {
 import type { GitFileType } from '~/sync/git/git-vcs';
 import { GitVCSOperationErrors } from '~/sync/git/git-vcs-operation-errors';
 import type { GitProviderOption } from '~/sync/git/providers/types';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { Badge } from '~/ui/components/base/badge';
 import { GitChangeAnalysis } from '~/ui/components/git/git-change-analysis';
 import { GitOauthAuthBanner } from '~/ui/components/git/git-oauth-auth-banner';
@@ -581,13 +580,6 @@ const GeneratedCommitsForm: FC<GeneratedCommitsFormProps> = ({
 
     const commits = getCommitsToSubmit();
 
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.recommendCommitsSaved,
-      properties: {
-        group_count: commits.length,
-        file_excluded_count: commitsSections.getItem(DO_NOT_COMMIT_ID)?.value?.files?.length || 0,
-      },
-    });
     commitsFetcher.submit({
       projectId,
       commits: commits.map(commit => ({
@@ -1660,12 +1652,10 @@ const OriginalGitProjectStagingModal: FC<
 
   const handleGenerateCommits = React.useCallback(() => {
     if (commitGenerationCompleted) {
-      window.main.trackAnalyticsEvent({ event: AnalyticsEvent.recommendCommitsCancelled });
       setCommitGenerationKey(commitGenerationKey + 1);
       return;
     }
 
-    window.main.trackAnalyticsEvent({ event: AnalyticsEvent.recommendCommitsClicked });
     generateCommitsFetcher.submit({
       projectId,
     });

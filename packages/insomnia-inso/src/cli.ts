@@ -34,7 +34,6 @@ import { parseArgsStringToArgv } from 'string-argv';
 import { v4 as uuidv4 } from 'uuid';
 
 import packageJson from '../package.json';
-import { flushAnalytics, InsoEvent, trackInsoEvent } from './analytics';
 import { exportSpecification, writeFileWithCliOptions } from './commands/export-specification';
 import { getRuleSetFileFromFolderByFilename, lintSpecification } from './commands/lint-specification';
 import { RunCollectionResultReport } from './commands/run-collection/result-report';
@@ -487,13 +486,8 @@ export const go = (args?: string[]) => {
           // TODO: is this necessary?
           const success = options.verbose ? await runTestPromise : await noConsoleLog(() => runTestPromise);
 
-          await trackInsoEvent(InsoEvent.runTest, { success });
-          await flushAnalytics();
-
           return process.exit(success ? 0 : 1);
         } catch (error) {
-          await trackInsoEvent(InsoEvent.runTest, { success: false });
-          await flushAnalytics();
 
           logErrorAndExit(error);
         }
@@ -883,16 +877,10 @@ export const go = (args?: string[]) => {
 
           await report.saveReport();
 
-          await trackInsoEvent(InsoEvent.runCollection, { success });
-          await flushAnalytics();
-
           return process.exit(success ? 0 : 1);
         } catch (error) {
           report.update({ error: (error instanceof Error ? error.message : String(error)) || 'Unknown error' });
           await report.saveReport();
-
-          await trackInsoEvent(InsoEvent.runCollection, { success: false });
-          await flushAnalytics();
 
           logErrorAndExit(error);
         }
@@ -955,13 +943,8 @@ export const go = (args?: string[]) => {
       try {
         const { isValid } = await lintSpecification({ specContent, rulesetFileName });
 
-        await trackInsoEvent(InsoEvent.lintSpec, { success: isValid });
-        await flushAnalytics();
-
         return process.exit(isValid ? 0 : 1);
       } catch (error) {
-        await trackInsoEvent(InsoEvent.lintSpec, { success: false });
-        await flushAnalytics();
 
         logErrorAndExit(error);
       }
@@ -994,21 +977,13 @@ export const go = (args?: string[]) => {
         if (!outputPath) {
           logger.log(toExport);
 
-          await trackInsoEvent(InsoEvent.exportSpec, { success: true });
-          await flushAnalytics();
-
           return process.exit(0);
         }
         const filePath = await writeFileWithCliOptions(outputPath, toExport);
         logger.log(`Specification exported to "${filePath}".`);
 
-        await trackInsoEvent(InsoEvent.exportSpec, { success: true });
-        await flushAnalytics();
-
         return process.exit(0);
       } catch (error) {
-        await trackInsoEvent(InsoEvent.exportSpec, { success: false });
-        await flushAnalytics();
 
         logErrorAndExit(error);
       }
@@ -1045,7 +1020,6 @@ export const go = (args?: string[]) => {
       logger.debug(`>> ${scriptArgs.slice(1).join(' ')}`);
 
       // Track script invocation - the underlying command will track its own success/failure
-      await trackInsoEvent(InsoEvent.script);
 
       program.parseAsync(scriptArgs).catch(logErrorAndExit);
     });

@@ -9,7 +9,6 @@ import type { KonnectMigrationGroup } from '~/konnect/migrate-konnect-organizati
 import { detectKonnectOrgMigration } from '~/konnect/migrate-konnect-organization';
 import { useWorkspaceLoaderData } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId';
 import { useUntrackedProjectsLoaderFetcher } from '~/routes/untracked-projects';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { useEditorHistoryTabCleanup } from '~/ui/components/.client/codemirror/editor-history-cleanup';
 import { CommandPalette } from '~/ui/components/command-palette';
 import { Hotkey } from '~/ui/components/hotkey';
@@ -104,11 +103,6 @@ const Component = () => {
     }
   }, [organizationId, untrackedProjectsFetcher]);
 
-  useEffect(() => {
-    window.main.setCurrentOrganizationId(organizationId);
-    return () => window.main.setCurrentOrganizationId(undefined);
-  }, [organizationId]);
-
   // Clear the organization features cache (kept in the main process) on an actual organization
   // switch, so the next render/send fetches the new organization's enforced settings fresh.
   const previousOrganizationId = reactUse.usePrevious(organizationId);
@@ -202,7 +196,6 @@ const Component = () => {
                           organizationId={organizationId}
                           organizations={organizations || []}
                           onSelect={id => {
-                            window.main.trackAnalyticsEvent({ event: AnalyticsEvent.organizationSwitched });
                             navigate(`/organization/${id}`);
                           }}
                         />
@@ -293,9 +286,6 @@ const Component = () => {
                           <Button
                             className="flex h-full items-center justify-center gap-2 px-4 py-1 text-xs text-(--color-warning) ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
                             onPress={() => {
-                              window.main.trackAnalyticsEvent({
-                                event: AnalyticsEvent.statusbarOrphanedProjectsClicked,
-                              });
                               showModal(SettingsModal, { tab: 'data' });
                             }}
                           >

@@ -3,7 +3,6 @@ import { useRevalidator } from 'react-router';
 
 import type { SyncResult } from '../../konnect/sync';
 import { syncKonnect, zeroCounts } from '../../konnect/sync';
-import { AnalyticsEvent } from '../analytics';
 
 const REVALIDATE_DEBOUNCE_MS = 500;
 
@@ -25,7 +24,7 @@ export function useKonnectSync(): UseKonnectSyncResult {
   const revalidateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { revalidate } = useRevalidator();
 
-  const startSync = async (organizationId: string, konnectOrganizationId?: string | null): Promise<SyncResult> => {
+  const startSync = async (organizationId: string, _konnectOrganizationId?: string | null): Promise<SyncResult> => {
     if (abortRef.current) {
       return {
         success: false,
@@ -83,30 +82,6 @@ export function useKonnectSync(): UseKonnectSyncResult {
     setState({
       syncing: false,
       progress: '',
-    });
-
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.kongKonnectSyncCompleted,
-      properties: {
-        success: result.success,
-        cancelled,
-        ...(konnectOrganizationId ? { konnect_organization_id: konnectOrganizationId } : {}),
-        control_planes_total: result.controlPlanes.total,
-        control_planes_created: result.controlPlanes.created,
-        control_planes_updated: result.controlPlanes.updated,
-        control_planes_deleted: result.controlPlanes.deleted,
-        services_total: result.services.total,
-        services_created: result.services.created,
-        services_updated: result.services.updated,
-        services_deleted: result.services.deleted,
-        routes_total: result.routes.total,
-        routes_created: result.routes.created,
-        routes_updated: result.routes.updated,
-        routes_deleted: result.routes.deleted,
-        routes_skipped: result.routes.skipped,
-        duration_ms: result.durationMs,
-        ...(!cancelled && result.error ? { error: result.error } : {}),
-      },
     });
 
     if (cancelled) {

@@ -1,41 +1,22 @@
 import type { IconProp } from '@fortawesome/fontawesome-svg-core';
-import { getOnboardingState, type UserOnboarding } from 'insomnia-api';
 import type { Request } from 'insomnia-data';
-import { services } from 'insomnia-data';
 import { setDefaultProtocol } from 'insomnia-data/common';
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { Button } from '~/basic-components/button';
 import { SelectPopover } from '~/basic-components/select-popover';
-import { getCurrentSessionId } from '~/common/account/session';
 import { METHOD_GET } from '~/common/constants';
 import { isCurlCommand } from '~/common/utils/curl';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { MethodSelector } from '~/ui/components/dropdowns/method-selector';
 import { createKeybindingsHandler, useKeyboardShortcuts } from '~/ui/components/keydown-binder';
 import { SvgIcon } from '~/ui/components/svg-icon';
 import { showToast } from '~/ui/components/toast-notification';
 import { getBadgeClassName } from '~/ui/components/workspace/resource-icon';
-import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
-import { maybeLatchRequestThreshold } from '~/ui/utils/first-request-latch';
-import {
-  FIRST_REQUEST_EXPERIMENT_NAME,
-  type FirstRequestTreatment,
-  getFirstRequestTreatmentGroup,
-  getOnboardingTreatment,
-  readCachedFirstRequestTreatment,
-  resolveFirstRequestTreatment,
-  writeCachedFirstRequestTreatment,
-} from '~/ui/utils/first-request-treatment';
 
 import { useRequestNewActionFetcher } from '../../routes/organization.$organizationId.project.$projectId.workspace.$workspaceId.debug.request.new';
 import { useWorkspaceNewActionFetcher } from '../../routes/organization.$organizationId.project.$projectId.workspace.new';
 import { Icon } from './icon';
-
-// Guards the experiment-assignment analytics event so a given (account, treatment)
-// isn't emitted twice within an app session (cross-session de-dup uses the cache).
-const emittedAssignments = new Set<string>();
 
 const NOTION_MCP_SERVER_URL = 'https://mcp.notion.com/mcp';
 
@@ -136,22 +117,6 @@ export const FirstRequestCreation = ({
     organizationId: string;
     projectId: string;
   };
-  const { userSession } = useRootLoaderData()!;
-  // Onboarding state from the backend (standalone resource), loaded on mount.
-  // null until a successful fetch resolves it (logged out / failed fetches leave it null).
-  const [onboarding, setOnboarding] = useState<UserOnboarding | null>(null);
-  // Whether the onboarding fetch has settled (resolved or failed), independent of
-  // whether it actually produced a value — used to know when to fall back.
-  const [onboardingLoaded, setOnboardingLoaded] = useState(false);
-  // Server-computed treatment (the backend is authoritative for assignment).
-  const backendTreatment = getOnboardingTreatment(onboarding);
-  // Whether this user is part of the experiment population (a genuine new sign-up),
-  // per the server. Only participants emit assignment analytics; everyone else gets B.
-  // A missing onboarding resource (not yet loaded / fetch failed) means "not a
-  // confirmed participant".
-  const isParticipant = onboarding?.is_new_signup === true;
-  // Last-known treatment for this account, used as an offline fallback.
-  const [cachedTreatment] = useState(() => readCachedFirstRequestTreatment(userSession.accountId || ''));
   const inputRef = useRef<HTMLInputElement>(null);
   const createRequestFetcher = useRequestNewActionFetcher();
   const createWorkspaceFetcher = useWorkspaceNewActionFetcher();
@@ -161,17 +126,10 @@ export const FirstRequestCreation = ({
   const [method, setMethod] = useState(METHOD_GET);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [selectOpen, setSelectOpen] = useState(false);
-  // null while stats are loading; treatment is derived once we know the created-request count.
-  const [createdRequests, setCreatedRequests] = useState<number | null>(null);
   const trimmedInput = requestInput.trim();
   const isCreatingRequest = createRequestFetcher.state !== 'idle';
 
-  const treatment: FirstRequestTreatment | null = resolveFirstRequestTreatment({
-    backendTreatment,
-    onboardingLoaded,
-    cachedTreatment,
-  });
-  const createButtonLabel = treatment === 'B' ? 'Create HTTP Request ⏎' : 'Create ⏎';
+  const createButtonLabel = 'Create HTTP Request ⏎';
 
   const ensureWorkspaceId = async () => {
     if (selectedCollectionId) {
@@ -237,9 +195,6 @@ export const FirstRequestCreation = ({
       workspaceId: selectedCollectionId,
       parentId: selectedCollectionId,
       requestType: 'HTTP',
-      metrics: {
-        source: 'first-request-pane',
-      },
     });
   };
 
@@ -274,9 +229,6 @@ export const FirstRequestCreation = ({
           parentId: workspaceId,
           requestType: 'From Curl',
           req,
-          metrics: {
-            source: 'first-request-pane',
-          },
         });
 
         return;
@@ -291,9 +243,6 @@ export const FirstRequestCreation = ({
         req: {
           url: normalizeRequestUrl(trimmedInput),
           method,
-        },
-        metrics: {
-          source: 'first-request-pane',
         },
       });
     } catch (error) {
@@ -311,100 +260,6 @@ export const FirstRequestCreation = ({
   useEffect(() => {
     inputRef.current?.focus();
   }, [projectId]);
-
-  // Load the lifetime created-request count, used to decide when to latch the
-  // server-side graduation threshold (see maybeLatchRequestThreshold for how the
-  // device-wide count is scoped back down to this account).
-  useEffect(() => {
-    let isActive = true;
-
-    services.stats.get().then(stats => {
-      if (isActive) {
-        setCreatedRequests(stats.createdRequests);
-      }
-    });
-
-    return () => {
-      isActive = false;
-    };
-  }, []);
-
-  // Load the backend onboarding state (authoritative treatment + participant flag).
-  // Settle to null when logged out or on failure so the resolver stops waiting and
-  // falls back to the cached value / safe default.
-  useEffect(() => {
-    let isActive = true;
-
-    const loadOnboardingState = async () => {
-      let state: UserOnboarding | null = null;
-      try {
-        const sessionId = await getCurrentSessionId();
-        state = sessionId ? await getOnboardingState({ sessionId }) : null;
-      } catch (error) {
-        console.error('Failed to load onboarding state', error);
-      }
-      if (isActive) {
-        setOnboarding(state);
-        setOnboardingLoaded(true);
-      }
-    };
-    loadOnboardingState();
-
-    return () => {
-      isActive = false;
-    };
-  }, []);
-
-  // Self-heal the graduation latch: if this account has already crossed the
-  // threshold (e.g. the crossing creation's latch call was dropped), retry it.
-  // maybeLatchRequestThreshold scopes the device-wide createdRequests count back
-  // down to this account before deciding whether to latch.
-  useEffect(() => {
-    if (createdRequests !== null) {
-      maybeLatchRequestThreshold(createdRequests);
-    }
-  }, [createdRequests]);
-
-  // On a *confident* treatment result, emit the initial assignment analytics event —
-  // only the very first observed assignment for this account (nothing cached yet).
-  // The A→B graduation transition is emitted from maybeLatchRequestThreshold instead,
-  // since that's the one place graduation is guaranteed to be detected (this pane
-  // may never remount once the account has already graduated).
-  useEffect(() => {
-    if (!treatment) {
-      return;
-    }
-
-    // Confident = the server told us the treatment, never a cached/default value
-    // (which would create phantom churn in the assignment timeline).
-    if (backendTreatment === undefined) {
-      return;
-    }
-
-    const accountId = userSession.accountId || '';
-    // Persist the last-known treatment for offline rendering (all users, incl. existing).
-    writeCachedFirstRequestTreatment(accountId, treatment);
-
-    // Emit assignment analytics only for experiment participants (new sign-ups) — existing
-    // users get B but are not part of the A/B population — and only for the first-ever
-    // observed assignment (nothing was cached for this account before this render).
-    if (!isParticipant) {
-      return;
-    }
-    const isFirstObservedAssignment = cachedTreatment === null;
-    const sessionKey = `${accountId || 'anonymous'}:${treatment}`;
-    if (isFirstObservedAssignment && !emittedAssignments.has(sessionKey)) {
-      emittedAssignments.add(sessionKey);
-      window.main.trackAnalyticsEvent({
-        event: AnalyticsEvent.experimentAssigned,
-        properties: {
-          experiment_name: FIRST_REQUEST_EXPERIMENT_NAME,
-          treatment_group: getFirstRequestTreatmentGroup(treatment),
-          assigned_at: new Date().toISOString(),
-        },
-      });
-    }
-  }, [treatment, isParticipant, backendTreatment, userSession.accountId, cachedTreatment]);
 
   const handleCreateNotionMcpWorkspace = () => {
     createWorkspaceFetcher.submit({
@@ -433,9 +288,6 @@ export const FirstRequestCreation = ({
       req: {
         url: 'https://pokeapi.co/api/v2/pokemon?offset=0&limit=10',
         name: 'List pokemon',
-      },
-      metrics: {
-        source: 'first-request-pane',
       },
     });
   };
@@ -468,9 +320,6 @@ export const FirstRequestCreation = ({
           ...req,
           name: 'Lookup GitHub repository',
         },
-        metrics: {
-          source: 'first-request-pane',
-        },
       });
     } catch (error) {
       showToast({
@@ -493,12 +342,6 @@ export const FirstRequestCreation = ({
       label: 'Import files',
       icon: <Icon icon="file-import" className="text-(--font-size-xl)" />,
       onClick: () => {
-        window.main.trackAnalyticsEvent({
-          event: AnalyticsEvent.importStarted,
-          properties: {
-            source: 'first-request-pane-example',
-          },
-        });
         onImportFrom();
       },
     },
@@ -533,12 +376,6 @@ export const FirstRequestCreation = ({
       size="md"
       className="h-6.5 px-2"
       onPress={() => {
-        window.main.trackAnalyticsEvent({
-          event: AnalyticsEvent.firstRequestPaneExampleClicked,
-          properties: {
-            name: item.label,
-          },
-        });
         item.onClick();
       }}
     >
@@ -585,9 +422,6 @@ export const FirstRequestCreation = ({
               selectedKey={selectedCollectionId}
               onSelectionChange={key => {
                 onSelectedCollectionChange(key ? String(key) : null);
-                window.main.trackAnalyticsEvent({
-                  event: AnalyticsEvent.firstRequestPaneCollectionChanged,
-                });
               }}
               title="Where should we put your request?"
               emptyState="You have no API collections, so a new one will be created for you by default."
@@ -627,18 +461,16 @@ export const FirstRequestCreation = ({
             {errorText}
           </div>
 
-          {treatment === 'A' && (
-            <div className="mt-1 mb-3 flex flex-wrap gap-x-10 gap-y-6">
-              <div>
-                <p className="text-sm font-semibold text-(--hl)">Quick actions</p>
-                <div className="mt-2 flex flex-wrap gap-2">{quickActions.map(renderQuickStartButton)}</div>
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-(--hl)">Start with an example</p>
-                <div className="mt-2 flex flex-wrap gap-2">{exampleItems.map(renderQuickStartButton)}</div>
-              </div>
+          <div className="mt-1 mb-3 flex flex-wrap gap-x-10 gap-y-6">
+            <div>
+              <p className="text-sm font-semibold text-(--hl)">Quick actions</p>
+              <div className="mt-2 flex flex-wrap gap-2">{quickActions.map(renderQuickStartButton)}</div>
             </div>
-          )}
+            <div>
+              <p className="text-sm font-semibold text-(--hl)">Start with an example</p>
+              <div className="mt-2 flex flex-wrap gap-2">{exampleItems.map(renderQuickStartButton)}</div>
+            </div>
+          </div>
         </div>
       </div>
     </>

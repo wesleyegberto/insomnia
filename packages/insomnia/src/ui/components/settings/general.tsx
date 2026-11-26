@@ -1,4 +1,4 @@
-import { type HttpVersion, HttpVersions, isMac, strings, UpdateChannel } from 'insomnia-data/common';
+import { type HttpVersion, HttpVersions, isMac, UpdateChannel } from 'insomnia-data/common';
 import React, { type FC, Fragment } from 'react';
 
 import { useHideSecretValues } from '~/ui/hooks/use-organization-features';
@@ -323,20 +323,6 @@ export const General: FC = () => {
         help="Add a custom path to direct Insomnia to a different plugin directory."
         placeholder="~/.insomnia:/other/path"
       />
-
-      <>
-        <h2 className="sticky top-0 left-0 z-10 bg-(--color-bg) pt-5 pb-2 text-lg font-bold">Network Activity</h2>
-        <BooleanSetting label="Send Anonymous Usage Statistics" setting="enableAnalytics" />
-        <div className="py-2 pl-5 text-sm opacity-50">
-          Help Kong improve its products by sending anonymous data about features and plugins used, hardware and
-          software configuration, statistics on number of requests, {strings.collection.plural.toLowerCase()},{' '}
-          {strings.document.plural.toLowerCase()}, etc.
-        </div>
-        <div className="py-2 pl-5 text-sm opacity-50">
-          Please note that this will not include personal data or any sensitive information, such as request data,
-          names, etc.
-        </div>
-      </>
     </div>
   );
 };

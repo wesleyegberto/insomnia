@@ -4,7 +4,6 @@ import { Button, Dialog, Form, Heading, Modal, ModalOverlay } from 'react-aria-c
 
 import { database } from '~/common/database';
 import { fetchKonnectOrganizationId, validatePat } from '~/konnect/api';
-import { AnalyticsEvent } from '~/ui/analytics';
 import uiEventBus, { KONNECT_PAT_CHANGE, KONNECT_SYNC_TRIGGER } from '~/ui/event-bus';
 import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
 
@@ -42,13 +41,6 @@ export const KonnectSettingsModal = ({
   const validateAndSetStatus = async (trimmed: string): Promise<{ valid: boolean; orgId?: string }> => {
     const result = await validatePat(trimmed);
     const orgId = result.valid ? await fetchKonnectOrganizationId(trimmed) : undefined;
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.kongKonnectPatValidated,
-      properties: {
-        validation_status: result.valid ? 'valid' : 'invalid',
-        ...(orgId ? { konnect_organization_id: orgId } : {}),
-      },
-    });
     setStatus(result.valid ? 'valid' : 'invalid');
     if (!result.valid) {
       setValidationError(result.error ?? 'Invalid PAT. Check your input and try again.');

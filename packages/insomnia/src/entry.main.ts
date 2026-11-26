@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises';
 import inspector from 'node:inspector';
-import { arch, release } from 'node:os';
 import path from 'node:path';
 
 import electron, { app, BrowserWindow, net, session } from 'electron';
@@ -26,7 +25,6 @@ import { nodeRuntime } from '~/runtimes/runtime.node';
 import { userDataFolder } from '../config/config.json';
 import { configureV3ClientDefaults } from './common/configure-v3-client';
 import { getAppVersion, getProductName, isDevelopment } from './common/constants';
-import { AnalyticsEvent, trackAnalyticsEvent } from './main/analytics';
 import { registerInsomniaProtocols } from './main/api.protocol';
 import { backupIfNewerVersionAvailable } from './main/backup';
 import { reportDatabaseStartupFailure } from './main/database-startup-error';
@@ -45,14 +43,12 @@ import { registerMcpHandlers } from './main/network/mcp';
 import { registerSocketIOHandlers } from './main/network/socket-io';
 import { registerWebSocketHandlers } from './main/network/websocket';
 import { watchProxySettings } from './main/proxy';
-import { initializeSentry, sentryWatchAnalyticsEnabled } from './main/sentry';
 import { checkIfRestartNeeded } from './main/squirrel-startup';
 import * as updates from './main/updates';
 import * as windowUtils from './main/window-utils';
 
 // Override the Electron userData path
 // This makes Chromium use this folder for eg localStorage
-// ensure userData dir change is made before configure sentry SDK (https://docs.sentry.io/platforms/javascript/guides/electron/#app-userdata-directory)
 const dataPath =
   process.env.INSOMNIA_DATA_PATH ||
   path.join(app.getPath('userData'), '../', isDevelopment() ? 'insomnia-app' : userDataFolder);
@@ -61,8 +57,6 @@ app.setPath('userData', dataPath);
 
 initializeLogging();
 initElectronStorage(dataPath);
-
-initializeSentry();
 
 registerInsomniaProtocols();
 
@@ -158,7 +152,6 @@ app.on('ready', async () => {
   await watchProxySettings();
   // backup needs the channel from settings which needs the database
   await backupIfNewerVersionAvailable();
-  sentryWatchAnalyticsEnabled();
 
   await runGitCredentialsMigration();
   // Must run — and finish — before the window/renderer exists: it's the only
@@ -410,32 +403,6 @@ async function _migrateProjectsToLocalOrganization() {
   }
 }
 
-function getOperatingSystem(): string {
-  switch (process.platform) {
-    case 'darwin': {
-      return 'macOS';
-    }
-    case 'win32': {
-      return 'Windows';
-    }
-    case 'linux': {
-      return 'Linux';
-    }
-    case 'freebsd': {
-      return 'FreeBSD';
-    }
-    case 'openbsd': {
-      return 'OpenBSD';
-    }
-    case 'aix': {
-      return 'AIX';
-    }
-    default: {
-      return process.platform;
-    }
-  }
-}
-
 async function _trackStats() {
   // Handle the stats
   const oldStats = await services.stats.get();
@@ -445,31 +412,6 @@ async function _trackStats() {
     currentVersion: getAppVersion(),
     lastVersion: oldStats.currentVersion,
     launches: oldStats.launches + 1,
-  });
-
-  const localProjects = await services.project.count({
-    remoteId: null,
-    parentId: { $ne: null },
-    _id: { $ne: models.project.SCRATCHPAD_PROJECT_ID },
-  });
-
-  const remoteProjects = await services.project.count({
-    remoteId: { $ne: null },
-    parentId: { $ne: null },
-  });
-
-  const settings = await services.settings.get();
-
-  trackAnalyticsEvent(AnalyticsEvent.appStarted, {
-    localProjects,
-    remoteProjects,
-    createdRequests: stats.createdRequests,
-    deletedRequests: stats.deletedRequests,
-    executedRequests: stats.executedRequests,
-    themeName: settings.theme,
-    operatingSystem: getOperatingSystem(),
-    osVersion: release(),
-    architecture: arch(),
   });
 
   ipcMainOnce('halfSecondAfterAppStart', async () => {

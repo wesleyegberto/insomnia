@@ -20,7 +20,6 @@ import {
   type KonnectRouteRequest,
   listKonnectRouteRequests,
 } from '~/konnect/route-request-lookup';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { KonnectSettingsModal } from '~/ui/components/modals/konnect-settings-modal';
 import { SizeTag } from '~/ui/components/tags/size-tag';
 import { StatusTag } from '~/ui/components/tags/status-tag';
@@ -173,29 +172,17 @@ export const KonnectDebuggerPane = ({ project: currentProject }: { project: Konn
   useEffect(() => {
     if (debugSessionState === 'completed' && projectsPendingFinishEvent.has(projectId)) {
       projectsPendingFinishEvent.delete(projectId);
-      window.main.trackAnalyticsEvent({
-        event: AnalyticsEvent.konnectDebugSessionFinished,
-        properties: { session_cancelled: false, number_of_request_captured: originTraces.length },
-      });
     }
   }, [debugSessionState, originTraces.length, projectId]);
 
   const startDebugSessionWithAnalytics = () => {
     projectsPendingFinishEvent.add(projectId);
     startDebugSession(durationSecs);
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.konnectDebugSessionStarted,
-      properties: { session_length: durationSecs },
-    });
   };
 
   const stopDebugSessionWithAnalytics = () => {
     projectsPendingFinishEvent.delete(projectId);
     stopDebugSession();
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.konnectDebugSessionFinished,
-      properties: { session_cancelled: true, number_of_request_captured: originTraces.length },
-    });
   };
 
   return (

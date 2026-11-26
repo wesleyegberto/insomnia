@@ -3,7 +3,6 @@ import { services } from 'insomnia-data';
 import { href, redirect } from 'react-router';
 
 import { invariant } from '~/common/utils/invariant';
-import { AnalyticsEvent } from '~/ui/analytics';
 import { createFetcherSubmitHook } from '~/ui/utils/router';
 
 import type { Route } from './+types/organization.$organizationId.project.$projectId.workspace.delete';
@@ -25,12 +24,6 @@ async function deleteWorkspace(workspace: Workspace | null): Promise<{ error: st
           ? err.message
           : `An unexpected error occurred while deleting the workspace. Please try again. ${err}`,
     };
-  }
-
-  if (workspace.scope === 'mock-server') {
-    window.main.trackAnalyticsEvent({
-      event: AnalyticsEvent.mockDelete,
-    });
   }
 
   return null;
