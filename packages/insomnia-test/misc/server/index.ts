@@ -15,14 +15,12 @@ import { createHandler } from 'graphql-http/lib/use/http';
 
 import { certPath } from '../certs.ts';
 import { basicAuthRouter } from './basic-auth.ts';
-import cloudSyncApi from './cloud-sync-api.ts';
 import { startGitServer } from './git-http.ts';
 import githubApi from './github-api.ts';
 import gitlabApi from './gitlab-api.ts';
 import { schema } from './graphql.ts';
 import { startGRPCServer } from './grpc.ts';
 import grpcReflectionApi from './grpc-reflection-api.ts';
-import insomniaApi from './insomnia-api.ts';
 import { mockApi } from './mock-api.ts';
 import { mtlsRouter } from './mtls.ts';
 import { oauthRoutes } from './oauth.ts';
@@ -128,9 +126,7 @@ app.use(grpcReflectionApi);
 
 githubApi(app);
 gitlabApi(app);
-insomniaApi(app);
 simpleCrud(app);
-cloudSyncApi(app);
 
 app.get('/delay/seconds/:duration', (req, res) => {
   const delaySec = Number.parseInt(req.params.duration || '2');

@@ -11,52 +11,17 @@ import type {
   Page} from "@playwright/test";
 import { test as base } from "@playwright/test";
 
-import { ACTION_TIMEOUT, DEFAULT_TIMEOUT, MOCK_API_SERVER } from "./constants";
+import { ACTION_TIMEOUT, DEFAULT_TIMEOUT } from "./constants";
 import {
   collectHiddenWindowCoverage,
   collectWindowCoverage,
   startWindowCoverage,
   trackHiddenWindowCoverage,
 } from "./coverage";
-import { launchInsomniaElectron, SESSION_ID } from "./launch";
+import { launchInsomniaElectron } from "./launch";
 
 export * from "./constants";
-export { launchInsomniaElectron, SESSION_ID };
-
-/**
- * Resets misc/mock-api.ts's Cloud Sync mutable state (new snapshots/blobs,
- * deleted-project ids, "remote has new commit" flag) back to its seeded
- * defaults, scoped to this worker's SESSION_ID — mirrors the isolation
- * `setGitSyncFeatureFlag()` already gets, so this never touches another
- * concurrently-running worker's own Cloud Sync state.
- *
- * The `insomnia` fixture already calls this before every test launches, so
- * a fresh test never inherits a previous one's leftover commits — a spec
- * only needs to call this explicitly if it wants a clean slate mid-test.
- */
-export async function resetCloudSyncState(): Promise<void> {
-  await fetch(`${MOCK_API_SERVER}/_admin/cloud-sync/reset`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sessionId: SESSION_ID }),
-  });
-}
-
-/**
- * Resets misc/mock-api.ts's Vault Key mutable state (the stored SRP
- * salt/verifier from a prior generate/reset, and any in-flight unlock
- * exchange), scoped to this worker's SESSION_ID — same isolation as
- * `resetCloudSyncState()`. The `insomnia` fixture already calls this before
- * every test launches, so a fresh test never inherits a previous test's
- * vault key from the same worker.
- */
-export async function resetVaultState(): Promise<void> {
-  await fetch(`${MOCK_API_SERVER}/_admin/vault/reset`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sessionId: SESSION_ID }),
-  });
-}
+export { launchInsomniaElectron };
 
 export interface UserSession {
   page: Page;
@@ -100,7 +65,7 @@ export const test = base.extend<Fixtures>({
     fs.rmSync(dataPath, { recursive: true, force: true });
   },
 
-  // Its own fixture so a spec that needs the real v13 onboarding/login
+  // Its own fixture so a spec that needs the real v13 onboarding
   // flow to render (e.g. a migration test asserting what happens right
   // after onboarding) can override it to `false` — see `insomnia` below
   // for why that becomes an empty string rather than the string "false".
@@ -137,16 +102,6 @@ export const test = base.extend<Fixtures>({
     use,
     testInfo,
   ) => {
-    // Guarantees every test starts with a clean Cloud Sync slate for this
-    // worker's session — without this, a spec that commits/pushes (like
-    // discard-commit-push-and-restore.spec.ts) would leak that commit into
-    // whichever test this worker runs next.
-    await resetCloudSyncState();
-    // Same guarantee for Vault Key — without this, a spec that generates or
-    // resets a vault key would leak its stored SRP verifier into whichever
-    // test this worker runs next.
-    await resetVaultState();
-
     const app = await launchInsomniaElectron({
       dataPath,
       skipOnboarding,

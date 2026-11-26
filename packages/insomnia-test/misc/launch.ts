@@ -77,9 +77,8 @@ function packagedAppPath(): string {
  * Launches the app's `ElectronApplication` against `dataPath`, exactly as
  * the `insomnia` fixture does on a test's first launch — factored out so
  * `AppFlow.restart()` can relaunch mid-test without duplicating the
- * executable/args/env derivation. Deliberately skips
- * `resetCloudSyncState()`/`resetVaultState()`: a restart must preserve
- * whatever state the test already built up.
+ * executable/args/env derivation. A restart must preserve whatever state the
+ * test already built up.
  */
 export async function launchInsomniaElectron(options: {
   dataPath: string;
@@ -114,19 +113,14 @@ export async function launchInsomniaElectron(options: {
       ...(INSOMNIA_DEV_MODE ? { NODE_ENV: "development" } : {}),
       INSOMNIA_DATA_PATH: dataPath,
       // Empty string (not "false") so the renderer's `if (skipOnboarding)`
-      // guard in entry.client.tsx is falsy and onboarding/login can
+      // guard in entry.client.tsx is falsy and onboarding can
       // actually render — "false" is still a non-empty, truthy string
       // there.
       INSOMNIA_SKIP_ONBOARDING: skipOnboarding ? "true" : "",
-      INSOMNIA_SESSION: await buildInsomniaSession(),
       INSOMNIA_API_URL: MOCK_API_SERVER,
       INSOMNIA_APP_WEBSITE_URL: `${MOCK_API_SERVER}/website`,
       INSOMNIA_AI_URL: `${MOCK_API_SERVER}/ai`,
       INSOMNIA_UPDATES_URL: MOCK_API_SERVER,
-      KONNECT_API_URL: MOCK_API_SERVER,
-      // The mock serves a single regional endpoint; without this the app
-      // fans out to all five default regions against the same URL.
-      KONNECT_API_REGIONS: "us",
       PLAYWRIGHT: "true",
       // Seeds `userSession.vaultSalt`/`.vaultKey` directly at startup
       // (see `common/account/session.ts`'s `setVaultSessionData()`),
@@ -145,33 +139,3 @@ export async function launchInsomniaElectron(options: {
   });
 }
 
-
-// The app sends this as the `x-session-id` header on every request to
-// mock-api.js, which keys its per-instance state (feature flags, cloud-sync
-// commits, vault, ...) by it. The suite is serial (see playwright.config.ts),
-// so one fixed id is enough; the `_admin/*` calls in misc/fixtures.ts pass it
-// explicitly because they run before the Electron instance has launched.
-export const SESSION_ID = "sess_64a477e6b59d43a5a607f84b4f73e3ce";
-
-// The account keys come from mock-api.js, which generates them at startup so
-// no key material lives in the repo (see GET /_admin/session-keys there).
-// Fetched per launch rather than cached: a reused mock-api process or a
-// restarted one always hands back keys that match its own responses.
-async function buildInsomniaSession(): Promise<string> {
-  const res = await fetch(`${MOCK_API_SERVER}/_admin/session-keys`);
-  if (!res.ok) {
-    throw new Error(`Fetching mock-api session keys failed (${res.status})`);
-  }
-  const { publicKey, encPrivateKey, symmetricKey } = await res.json();
-  return JSON.stringify({
-    id: SESSION_ID,
-    sessionExpiry: new Date(2_147_483_647_000),
-    email: "insomnia-user@konghq.com",
-    accountId: "acct_64a477e6b59d43a5a607f84b4f73e3ce",
-    firstName: "Rick",
-    lastName: "Morty",
-    publicKey,
-    encPrivateKey,
-    symmetricKey,
-  });
-}
