@@ -1,18 +1,17 @@
 import { faker } from '@faker-js/faker';
 import { ConflictResolution } from '@package/enums/conflict-resolution';
 import { ProjectType } from '@package/enums/project-types';
-import { buildCollectionFile, buildHelmFile, buildWorkflowFile, commitLocalFiles, GIT_CREDENTIAL, GITIGNORE_PATH, HELM_PATH, pushServerFile, test, WORKFLOW_PATH } from '@package/misc/git-fixtures';
+import { buildCollectionFile, buildHelmFile, buildWorkflowFile, commitLocalFiles, GITIGNORE_PATH, HELM_PATH, NATIVE_GIT_CREDENTIAL_NAME, pushServerFile, test, WORKFLOW_PATH } from '@package/misc/git-fixtures';
 import { Collection } from '@package/models/collection';
 import { Project } from '@package/models/project';
 import { expect } from '@playwright/test';
 
 test('Verify only the Insomnia file is listed in the Resolve conflicts modal and non-Insomnia files take the remote version when several files conflict', async ({ user }) => {
-  const { gitSyncFlow, preferencesFlow, workspaceFlow } = user.flowManager;
+  const { gitSyncFlow, workspaceFlow } = user.flowManager;
 
-  await preferencesFlow.addGitCredential(GIT_CREDENTIAL);
   const project = await workspaceFlow.cloneGitProject(
     new Project(faker.string.alphanumeric(10), ProjectType.Git),
-    GIT_CREDENTIAL.name,
+    NATIVE_GIT_CREDENTIAL_NAME,
   );
   const repoPath = await workspaceFlow.getGitRepositoryPath(project);
 

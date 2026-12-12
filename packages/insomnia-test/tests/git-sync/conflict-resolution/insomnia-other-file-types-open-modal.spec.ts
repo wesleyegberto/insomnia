@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { ConflictResolution } from '@package/enums/conflict-resolution';
 import { ProjectType } from '@package/enums/project-types';
-import { commitLocalFiles, GIT_CREDENTIAL, pushServerFile, test } from '@package/misc/git-fixtures';
+import { commitLocalFiles, NATIVE_GIT_CREDENTIAL_NAME, pushServerFile, test } from '@package/misc/git-fixtures';
 import { Project } from '@package/models/project';
 import { expect } from '@playwright/test';
 
@@ -25,12 +25,11 @@ const buildFile = (type: string, extra: string[], name: string) =>
 
 for (const { label, type, extra } of FILE_TYPES) {
   test(`Verify a ${label} Insomnia file conflict still opens the Resolve conflicts modal`, async ({ user }) => {
-    const { gitSyncFlow, preferencesFlow, workspaceFlow } = user.flowManager;
+    const { gitSyncFlow, workspaceFlow } = user.flowManager;
 
-    await preferencesFlow.addGitCredential(GIT_CREDENTIAL);
     const project = await workspaceFlow.cloneGitProject(
       new Project(faker.string.alphanumeric(10), ProjectType.Git),
-      GIT_CREDENTIAL.name,
+      NATIVE_GIT_CREDENTIAL_NAME,
     );
     const repoPath = await workspaceFlow.getGitRepositoryPath(project);
     const file = `${faker.string.alphanumeric(10)}.yaml`;

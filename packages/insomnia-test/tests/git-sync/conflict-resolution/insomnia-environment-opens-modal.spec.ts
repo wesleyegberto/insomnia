@@ -1,18 +1,17 @@
 import { faker } from '@faker-js/faker';
 import { ConflictResolution } from '@package/enums/conflict-resolution';
 import { ProjectType } from '@package/enums/project-types';
-import { GIT_CREDENTIAL, pushServerFile, test } from '@package/misc/git-fixtures';
+import { NATIVE_GIT_CREDENTIAL_NAME, pushServerFile, test } from '@package/misc/git-fixtures';
 import { Project } from '@package/models/project';
 import { expect } from '@playwright/test';
 
 
 test('Verify an environment Insomnia file conflict still opens the Resolve conflicts modal', async ({ user }) => {
-  const { gitSyncFlow, preferencesFlow, workspaceFlow } = user.flowManager;
+  const { gitSyncFlow, workspaceFlow } = user.flowManager;
 
-  await preferencesFlow.addGitCredential(GIT_CREDENTIAL);
   const project = await workspaceFlow.cloneGitProject(
     new Project(faker.string.alphanumeric(10), ProjectType.Git),
-    GIT_CREDENTIAL.name,
+    NATIVE_GIT_CREDENTIAL_NAME,
   );
   const repoPath = await workspaceFlow.getGitRepositoryPath(project);
 

@@ -3,8 +3,6 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import path from "node:path";
 
-import type { GitCredential } from "@package/models/git-credential";
-
 import { GIT_SERVER as GIT_SERVER_URL, test as base } from "./fixtures";
 
 // The most recently created repo (set by the `gitRepo` fixture), used as
@@ -102,18 +100,9 @@ export function buildHelmFile(value: string): string {
   return `apiVersion: apps/v1\nspec:\n  replicas: {{ .Values.${value} }}\n`;
 }
 
-// Shared custom credential used to authenticate against misc/server/git-http.ts,
-// whose default Basic auth is testuser/testpass. `name` is the app's own
-// hardcoded display name for any custom (username/PAT) credential (see
-// git-custom-credential-form.tsx) — it isn't something we choose, so unlike
-// other names in these tests it can't be faker-generated.
-export const GIT_CREDENTIAL: GitCredential = {
-  name: "Custom Git Credential",
-  authorEmail: "author@example.com",
-  authorName: "Test Author",
-  username: "testuser",
-  password: "testpass",
-};
+// Display name of the app's only Git credential (the native, system git one). The mock
+// misc/server/git-http.ts serves repos without authentication by default, so no token is needed.
+export const NATIVE_GIT_CREDENTIAL_NAME = "System Git Credentials";
 
 interface GitFixtures {
   /** The name of a repo freshly created (and seeded) on misc/server/git-http.ts — always local, never a full URL. */

@@ -11,7 +11,7 @@ import backend from "git-http-backend";
 const PORT = 4070;
 const REPOS_ROOT = path.join(os.tmpdir(), "insomnia-git-mock-server");
 
-const DEFAULT_AUTH = { enabled: true, username: "testuser", password: "testpass" };
+const DEFAULT_AUTH = { enabled: false, username: "testuser", password: "testpass" };
 
 // Auth overrides are keyed by repo name so a test that exercises bad
 // credentials / disabled auth only affects the one repo it created (via
