@@ -24,7 +24,7 @@ import { sortOrderName } from '~/common/constants';
 import { scopeToBgColorMap, scopeToTextColorMap } from '~/common/get-workspace-label';
 import { ImportModal } from '~/ui/components/modals/import-modal/import-modal';
 import { NewWorkspaceModal } from '~/ui/components/modals/new-workspace-modal';
-import { exportProjectToFile } from '~/ui/components/settings/import-export';
+import { exportProjectToFile } from '~/ui/components/settings/export';
 
 import { Icon } from '../icon';
 import { ProjectModal } from '../modals/project-modal';
@@ -49,6 +49,8 @@ interface Props {
   onSortOrderChange: (newOrder: WorkspaceSortOrder) => void;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
+  // Collapse the project's collections; the menu item is hidden when omitted
+  onCollapseAll?: () => void;
   onDelete: () => void;
 }
 
@@ -70,6 +72,7 @@ export const ProjectDropdown: FC<Props> = ({
   onSortOrderChange,
   isOpen,
   onOpenChange,
+  onCollapseAll,
   onDelete,
 }) => {
   const [isProjectSettingsModalOpen, setIsProjectSettingsModalOpen] = useState(false);
@@ -137,6 +140,16 @@ export const ProjectDropdown: FC<Props> = ({
         action: () => onSortOrderChange(order),
       })),
     },
+    ...(onCollapseAll
+      ? [
+          {
+            id: 'collapse-all',
+            name: 'Collapse All',
+            icon: 'down-left-and-up-right-to-center' as IconProp,
+            action: onCollapseAll,
+          },
+        ]
+      : []),
     {
       id: 'delete',
       name: 'Delete',

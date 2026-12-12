@@ -23,7 +23,8 @@ import {
 import { useRequestPatcher, useRequestPayloadPatcher } from '../../hooks/use-request';
 import { CodeEditor, type CodeEditorHandle } from '../.client/codemirror/code-editor';
 import { AuthWrapper } from '../editors/auth/auth-wrapper';
-import { readOnlyHttpPairs, RequestHeadersEditor } from '../editors/request-headers-editor';
+import { RequestHeadersEditor } from '../editors/request-headers-editor';
+import { countHeaders } from '../editors/request-headers-pairs';
 import { Pane } from '../panes/pane';
 import { McpRootsPanel } from './mcp-roots-panel';
 import { McpUrlActionBar } from './mcp-url-bar';
@@ -111,7 +112,7 @@ export const McpRequestPane: FC<Props> = ({
   const isStdio = activeRequest.transportType === 'stdio';
 
   const activeRequestHeaders = activeRequest.headers.filter(h => !h.disabled);
-  const headersCount = activeRequestHeaders.length + readOnlyHttpPairs.length;
+  const headersCount = countHeaders(activeRequest);
   const isModifyingHostHeader = activeRequestHeaders.some(h => h.name.toLowerCase() === 'host');
   const patchRequest = useRequestPatcher();
   const mcpPayloadPatcher = useRequestPayloadPatcher();
@@ -415,11 +416,10 @@ export const McpRequestPane: FC<Props> = ({
           {isDisconnected && isModifyingHostHeader && <ModifyHostHeaderBanner />}
           <RequestHeadersEditor
             key={uniqueKey}
-            headers={activeRequest.headers}
+            request={activeRequest}
+            onChange={patch => patchRequest(activeRequest._id, patch)}
             bulk={false}
             isDisabled={!isDisconnected}
-            requestType="McpRequest"
-            disableUserAgentHeader={activeRequest.disableUserAgentHeader}
           />
         </TabPanel>
         <TabPanel className="flex w-full flex-1 flex-col overflow-hidden" id="env">

@@ -4,10 +4,8 @@ import { Button } from 'react-aria-components';
 import { useNavigate, useParams } from 'react-router';
 
 import { useRequestLoaderData } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId.debug.request.$requestId';
-import {
-  isInMockContentTypeList,
-  useMockRoutePatcher,
-} from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId.mock-server.mock-route.$mockRouteId';
+import { isInMockContentTypeList } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId.mock-server.mock-route.$mockRouteId';
+import { useMockRoutePatcher } from '~/ui/hooks/use-mock-route';
 import { usePlanData } from '~/ui/hooks/use-plan';
 
 import { getContentTypeName, getMimeTypeFromContentType } from '../../../common/constants';

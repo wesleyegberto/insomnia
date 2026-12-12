@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { HiddenBrowserWindowToMainBridgeAPI } from '../src/hidden-window-preload';
+import type { HiddenBrowserWindowToMainBridgeAPI } from '../src/entry.hidden-window-preload';
 import type { RendererToMainBridgeAPI } from '../src/main/ipc/main';
 import type { DatabaseBridgeAPI } from '../src/main/ipc/database';
 import type { DiffMatchPatch, DiffOp } from 'diff-match-patch-ts';
@@ -21,6 +21,7 @@ type RendererEnv = {
   OAUTH_REDIRECT_URL: string | undefined;
   OAUTH_RELAY_URL: string | undefined;
   INSOMNIA_API_URL: string | undefined;
+  INSOMNIA_API_LANE: string | undefined;
   INSOMNIA_MOCK_API_URL: string | undefined;
   INSOMNIA_AI_URL: string | undefined;
   INSOMNIA_APP_WEBSITE_URL: string | undefined;

@@ -1,5 +1,4 @@
 import type {
-  AllTypes,
   ApiSpec,
   BaseModel,
   CookieJar,
@@ -28,6 +27,7 @@ import { getRuntime } from '../runtimes';
 import { parseApiSpec, type ParsedApiSpec } from './api-specs';
 import { JSON_ORDER_PREFIX, JSON_ORDER_SEPARATOR } from './constants';
 import { database as db } from './database';
+import { type AllExportTypes, MODELS_BY_EXPORT_TYPE } from './export-types';
 import { tryImportV5Data } from './insomnia-v5';
 import { generateId } from './misc';
 import { pathWithParamsAsPathParameters } from './path-with-params';
@@ -39,25 +39,6 @@ const { isRequestGroup } = models.requestGroup;
 export const IMPORT_SOURCE_TYPES = ['file', 'uri', 'curl', 'clipboard', 'mcp'] as const;
 export type ImportSourceType = (typeof IMPORT_SOURCE_TYPES)[number];
 
-export type AllExportTypes =
-  | 'request'
-  | 'mcp_request'
-  | 'grpc_request'
-  | 'websocket_request'
-  | 'websocket_payload'
-  | 'socketio_request'
-  | 'socketio_payload'
-  | 'mock'
-  | 'mock_route'
-  | 'request_group'
-  | 'unit_test_suite'
-  | 'unit_test'
-  | 'workspace'
-  | 'cookie_jar'
-  | 'environment'
-  | 'api_spec'
-  | 'proto_file'
-  | 'proto_directory';
 export interface ExportedModel extends BaseModel {
   _type: AllExportTypes;
 }
@@ -137,7 +118,7 @@ export interface ScanResult {
   errors: string[];
 }
 
-// Whether a workspace parsed from an import file carries collection-level headers, scripts or authentication.
+// Whether a workspace parsed from an import file carries a collection-level description, headers, scripts or authentication.
 export function hasCollectionLevelProperties(workspace: Workspace) {
   return (
     ['collection', 'design'].includes(workspace.scope) &&
@@ -145,7 +126,8 @@ export function hasCollectionLevelProperties(workspace: Workspace) {
       workspace.headers?.length ||
       workspace.preRequestScript ||
       workspace.afterResponseScript ||
-      Object.keys(workspace.authentication ?? {}).length
+      Object.keys(workspace.authentication ?? {}).length ||
+      !!workspace.description
     )
   );
 }
@@ -154,6 +136,30 @@ export function isApiSpecScanResult(scanResult: ScanResult) {
   return (
     (scanResult.apiSpecs?.length ?? 0) > 0 || scanResult.type?.id === 'openapi3' || scanResult.type?.id === 'swagger2'
   );
+}
+
+// Import collection-level properties into existing workspace, only when override is enabled or the existing workspace setting is empty.
+export function getCollectionPropertiesToApply(
+  imported: Workspace,
+  existing: Workspace,
+  override: boolean,
+): Partial<Workspace> {
+  const isEmptyValue = (v: unknown) => !v || (typeof v === 'object' && Object.keys(v).length === 0);
+
+  const COLLECTION_PROPERTY_KEYS: (keyof Workspace)[] = [
+    'description',
+    'preRequestScript',
+    'afterResponseScript',
+    'authentication',
+  ];
+  const result: Record<string, any> = {};
+  for (const key of COLLECTION_PROPERTY_KEYS) {
+    if (isEmptyValue(imported[key])) continue;
+    if (override || isEmptyValue(existing[key])) {
+      result[key] = imported[key];
+    }
+  }
+  return result;
 }
 
 export function requiresNewWorkspace(scanResult: ScanResult) {
@@ -176,28 +182,6 @@ let resourceCacheList: ResourceCacheType[] = [];
 export function clearResourceCache() {
   resourceCacheList = [];
 }
-
-// All models that can be exported should be listed here
-export const MODELS_BY_EXPORT_TYPE: Record<AllExportTypes, AllTypes> = {
-  request: 'Request',
-  mcp_request: 'McpRequest',
-  websocket_payload: 'WebSocketPayload',
-  websocket_request: 'WebSocketRequest',
-  socketio_payload: 'SocketIOPayload',
-  socketio_request: 'SocketIORequest',
-  mock: 'MockServer',
-  mock_route: 'MockRoute',
-  grpc_request: 'GrpcRequest',
-  request_group: 'RequestGroup',
-  unit_test_suite: 'UnitTestSuite',
-  unit_test: 'UnitTest',
-  workspace: 'Workspace',
-  cookie_jar: 'CookieJar',
-  environment: 'Environment',
-  api_spec: 'ApiSpec',
-  proto_file: 'ProtoFile',
-  proto_directory: 'ProtoDirectory',
-};
 
 export { mcpUrlToInsomniaV5Yaml } from './insomnia-v5';
 
@@ -358,22 +342,7 @@ export async function importResourcesToProject({
     const { resources, importer } = resourceCacheItem;
     const bufferId = await db.bufferChanges();
 
-    // if the resource is postman collection
-    const postmanTopLevelFolder = resources.find(
-      resource => isRequestGroup(resource) && resource.parentId === '__WORKSPACE_ID__',
-    ) as Workspace | undefined;
-    if (importer.id === 'postman' && postmanTopLevelFolder) {
-      const newWorkspace = await importResourcesToNewWorkspace({
-        projectId,
-        resourceCacheItem,
-        workspaceToImport: postmanTopLevelFolder,
-        syncNewWorkspaceIfNeeded,
-      });
-      importedWorkspaces.push(newWorkspace);
-      continue;
-    }
-
-    // if the resource is postman environment,
+    // if the resource is postman environment
     if (importer.id === postmanEnvImporterId && resources.find(models.environment.isEnvironment)) {
       const newWorkspaces = await Promise.all(
         resources.filter(models.environment.isEnvironment).map(resource =>
@@ -472,7 +441,7 @@ export const importResourcesToWorkspace = async ({
 }: {
   workspaceId: string;
   overrideBaseEnvironmentData?: boolean;
-  // Replace the existing workspace's collection-level headers, scripts and authentication with the imported ones. Defaults to discarding them.
+  // Apply the imported collection-level description, scripts and authentication (replacing existing ones). Defaults to discarding them.
   overrideCollectionProperties?: boolean;
 }) => {
   invariant(resourceCacheList.length > 0, 'No resources to import');
@@ -490,14 +459,21 @@ export const importResourcesToWorkspace = async ({
     const toImport = resources.find(models.workspace.isWorkspace);
     toImport && ResourceIdMap.set(toImport._id, existingWorkspace._id);
 
-    if (overrideCollectionProperties && toImport && hasCollectionLevelProperties(toImport)) {
-      // Only replace the properties the import actually defines, so an import without e.g. authentication keeps the existing one.
-      existingWorkspace = await services.workspace.update(existingWorkspace, {
-        ...(toImport.headers?.length ? { headers: toImport.headers } : {}),
-        ...(toImport.preRequestScript ? { preRequestScript: toImport.preRequestScript } : {}),
-        ...(toImport.afterResponseScript ? { afterResponseScript: toImport.afterResponseScript } : {}),
-        ...(Object.keys(toImport.authentication ?? {}).length ? { authentication: toImport.authentication } : {}),
-      });
+    if (toImport && hasCollectionLevelProperties(toImport)) {
+      if (toImport.headers && toImport.headers.length > 0) {
+        // Append imported headers to the existing workspace headers
+        existingWorkspace = await services.workspace.update(existingWorkspace, {
+          ...(toImport.headers?.length ? { headers: [...(existingWorkspace.headers ?? []), ...toImport.headers] } : {}),
+        });
+      }
+      const propertiesToApply = getCollectionPropertiesToApply(
+        toImport,
+        existingWorkspace,
+        overrideCollectionProperties,
+      );
+      if (Object.keys(propertiesToApply).length > 0) {
+        existingWorkspace = await services.workspace.update(existingWorkspace, propertiesToApply);
+      }
     }
 
     const optionalResources = resources.filter(
@@ -511,9 +487,14 @@ export const importResourcesToWorkspace = async ({
     const baseEnvironment = await services.environment.getOrCreateForParentId(workspaceId);
     invariant(baseEnvironment, 'Could not create base environment');
 
-    const baseEnvironmentFromResources = resources
-      .filter(models.environment.isEnvironment)
-      .find(env => env.parentId && env.parentId.startsWith('__WORKSPACE_ID__'));
+    const baseEnvironmentFromResources = resources.filter(models.environment.isEnvironment).find(
+      env =>
+        env.parentId &&
+        // For none insomnia environments, check if the parentId starts with the placeholder workspace ID
+        (env.parentId.startsWith('__WORKSPACE_ID__') ||
+          // Check if the environment belongs to the workspace being imported (base environment)
+          (toImport && env.parentId === toImport._id)),
+    );
     if (baseEnvironmentFromResources) {
       const environmentType = baseEnvironment.environmentType;
       const originalEnvironmentData = baseEnvironment.data || {};

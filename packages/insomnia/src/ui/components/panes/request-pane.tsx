@@ -20,7 +20,8 @@ import { useRequestPatcher, useSettingsPatcher } from '../../hooks/use-request';
 import { useGitVCSVersion } from '../../hooks/use-vcs-version';
 import { AuthWrapper } from '../editors/auth/auth-wrapper';
 import { BodyEditor } from '../editors/body/body-editor';
-import { readOnlyHttpPairs, RequestHeadersEditor } from '../editors/request-headers-editor';
+import { RequestHeadersEditor } from '../editors/request-headers-editor';
+import { countHeaders } from '../editors/request-headers-pairs';
 import { RequestParametersEditor } from '../editors/request-parameters-editor';
 import { RequestScriptEditor } from '../editors/request-script-editor';
 import { ErrorBoundary } from '../error-boundary';
@@ -77,7 +78,8 @@ export const RequestPane: FC<Props> = ({ environmentId, settings, onPaste }) => 
   };
   const gitVersion = useGitVCSVersion();
 
-  const { activeEnvironment, activeGlobalEnvironment, activeProject, vcsVersion } = useWorkspaceLoaderData()!;
+  const { activeEnvironment, activeGlobalEnvironment, activeProject, vcsVersion } =
+    useWorkspaceLoaderData()!;
   // Force re-render when we switch requests, the environment gets modified, or the (Git|Sync)VCS version changes
   const uniqueKey = `${activeEnvironment?._id}::${activeEnvironment?.modified}::${activeGlobalEnvironment?._id}::${activeGlobalEnvironment?.modified}::${requestId}::${gitVersion}::${vcsVersion}::${activeRequestMeta?.activeResponseId}`;
 
@@ -91,7 +93,7 @@ export const RequestPane: FC<Props> = ({ environmentId, settings, onPaste }) => 
   };
 
   const parametersCount = pathParameters.length + activeRequest.parameters.filter(p => !p.disabled).length;
-  const headersCount = activeRequest.headers.filter(h => !h.disabled).length + readOnlyHttpPairs.length;
+  const headersCount = countHeaders(activeRequest);
   const urlHasQueryParameters = activeRequest.url.includes('?');
   const contentType = getContentTypeFromHeaders(activeRequest.headers) || activeRequest.body.mimeType;
   const isBodyEmpty = Boolean(typeof activeRequest.body.mimeType !== 'string' && !activeRequest.body.text);
@@ -236,6 +238,8 @@ export const RequestPane: FC<Props> = ({ environmentId, settings, onPaste }) => 
                 <ErrorBoundary key={uniqueKey} errorClassName="tall wide vertically-align font-error pad text-center">
                   <RequestParametersEditor
                     key={contentType}
+                    request={activeRequest}
+                    onChange={patch => patchRequest(activeRequest._id, patch)}
                     bulk={settings.useBulkParametersEditor}
                   />
                 </ErrorBoundary>
@@ -301,9 +305,8 @@ export const RequestPane: FC<Props> = ({ environmentId, settings, onPaste }) => 
             <div className="flex-1 shrink-0 overflow-y-auto">
               <RequestHeadersEditor
                 bulk={settings.useBulkHeaderEditor}
-                headers={activeRequest.headers}
-                requestType="Request"
-                disableUserAgentHeader={activeRequest.disableUserAgentHeader}
+                request={activeRequest}
+                onChange={patch => patchRequest(activeRequest._id, patch)}
               />
             </div>
           </ErrorBoundary>

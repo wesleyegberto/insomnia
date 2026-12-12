@@ -5,17 +5,12 @@ import type {
   Environment,
   GitRepository,
   GrpcRequest,
-  GrpcRequestMeta,
   MockServer,
   Project,
   Request,
   RequestGroup,
-  RequestGroupMeta,
-  RequestMeta,
   SocketIORequest,
-  SocketIORequestMeta,
   WebSocketRequest,
-  WebSocketRequestMeta,
   Workspace,
   WorkspaceMeta,
 } from 'insomnia-data';
@@ -32,13 +27,20 @@ import type { FileIssueKind } from '~/sync/git/repo-file-watcher';
 import { Icon } from '~/ui/components/icon';
 import { showResourceNotFoundToast } from '~/ui/components/toast-notification';
 import { useGitFileIssues } from '~/ui/hooks/use-git-file-issues';
-import { createFetcherLoadHook } from '~/ui/utils/router';
+import { redirectIfResourceMoved } from '~/ui/utils/resource-location';
 
 import type { Route } from './+types/organization.$organizationId.project.$projectId.workspace.$workspaceId';
 
 const { isRequestGroup } = models.requestGroup;
 
-export type Collection = Child[];
+// Only what the loader's readers (breadcrumb, runner request list) use. The sidebar builds
+// its own tree, with pinned/collapsed/hidden state, via `flattenCollectionChildren`.
+export interface CollectionItem {
+  doc: Child['doc'];
+  ancestors: string[];
+  children: CollectionItem[];
+}
+export type Collection = CollectionItem[];
 
 export interface WorkspaceLoaderData {
   workspaces: Workspace[];
@@ -57,7 +59,6 @@ export interface WorkspaceLoaderData {
   clientCertificates: ClientCertificate[];
   caCertificate: CaCertificate | null;
   projects: Project[];
-  requestTree: Child[];
   grpcRequests: GrpcRequest[];
   collection: Collection;
 }
@@ -99,6 +100,9 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     showResourceNotFoundToast(`Workspace not found: ${workspaceId}`);
     throw redirect(href('/organization/:organizationId/project/:projectId', { organizationId, projectId }));
   }
+  // The collection was moved to another project and the URL (a stale tab, history entry or restored
+  // location) still names the old one: continue at the real project before anything project-scoped loads.
+  await redirectIfResourceMoved(activeWorkspace, { projectId, workspaceId }, request);
 
   const activeWorkspaceMeta = await services.workspaceMeta.getOrCreateByParentId(workspaceId);
 
@@ -184,64 +188,25 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     | SocketIORequest
   )[];
 
-  const requestMetas = await database.find(models.requestMeta.type, { parentId: { $in: reqs.map(r => r._id) } });
-  const grpcRequestMetas = await database.find(models.grpcRequestMeta.type, {
-    parentId: { $in: grpcReqs.map(r => r._id) },
-  });
-  const webSocketRequestMetas = await database.find(models.webSocketRequestMeta.type, {
-    parentId: { $in: wsReqs.map(r => r._id) },
-  });
-  const socketIORequestMetas = await database.find(models.socketIORequestMeta.type, {
-    parentId: { $in: socketIORequests.map(r => r._id) },
-  });
-  const allRequestMetas = [...requestMetas, ...grpcRequestMetas, ...webSocketRequestMetas, ...socketIORequestMetas] as (
-    | RequestMeta
-    | GrpcRequestMeta
-    | WebSocketRequestMeta
-    | SocketIORequestMeta
-  )[];
-  const requestGroupMetas = (await database.find(models.requestGroupMeta.type, {
-    parentId: { $in: listOfParentIds },
-  })) as RequestGroupMeta[];
   // second recursion to build the tree
   const getCollectionTree = async ({
     parentId,
-    level,
-    parentIsCollapsed,
     ancestors,
   }: {
     parentId: string;
-    level: number;
-    parentIsCollapsed: boolean;
     ancestors: string[];
-  }): Promise<Child[]> => {
+  }): Promise<CollectionItem[]> => {
     const levelReqs = allRequests.filter(r => r.parentId === parentId);
 
-    // parentIsCollapsed is always false if filter is set.
-    // so child.collapsed is always false and child.hidden is definitely determined by filter
-    const childrenWithChildren: Child[] = await Promise.all(
-      levelReqs.sort(sortFunction).map(async (doc): Promise<Child> => {
-        const hidden = parentIsCollapsed;
-
-        const pinned = (!isRequestGroup(doc) && allRequestMetas.find(m => m.parentId === doc._id)?.pinned) || false;
-        const collapsed =
-          parentIsCollapsed ||
-          (isRequestGroup(doc) && requestGroupMetas.find(m => m.parentId === doc._id)?.collapsed) ||
-          false;
-
+    const childrenWithChildren: CollectionItem[] = await Promise.all(
+      levelReqs.sort(sortFunction).map(async (doc): Promise<CollectionItem> => {
         const docAncestors = [...ancestors, parentId];
 
         return {
           doc,
-          pinned,
-          collapsed,
-          hidden,
-          level,
           ancestors: docAncestors,
           children: await getCollectionTree({
             parentId: doc._id,
-            level: level + 1,
-            parentIsCollapsed: collapsed,
             ancestors: docAncestors,
           }),
         };
@@ -253,8 +218,6 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
 
   const requestTree = await getCollectionTree({
     parentId: activeWorkspace._id,
-    level: 0,
-    parentIsCollapsed: false,
     ancestors: [],
   });
 
@@ -262,7 +225,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     const collection: Collection = [];
     const tree = requestTree;
 
-    const build = (node: Child) => {
+    const build = (node: CollectionItem) => {
       if (isRequestGroup(node.doc)) {
         collection.push(node);
         node.children.forEach(child => build(child));
@@ -282,21 +245,6 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
 
   const collection = flattenTree();
 
-  // If there is a filter then we need to show all the parents of the requests that are not hidden.
-  collection.forEach(node => {
-    const ancestors = node.ancestors || [];
-
-    if (!node.hidden) {
-      ancestors.forEach(ancestorId => {
-        const ancestor = collection.find(n => n.doc._id === ancestorId);
-
-        if (ancestor) {
-          ancestor.hidden = false;
-        }
-      });
-    }
-  });
-
   return {
     workspaces,
     activeWorkspace,
@@ -314,7 +262,6 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     clientCertificates,
     caCertificate: await services.caCertificate.getByParentId(workspaceId),
     projects,
-    requestTree,
     // TODO: remove this state hack when the grpc responses go somewhere else
     grpcRequests: grpcReqs,
     collection,
@@ -327,28 +274,6 @@ export function useWorkspaceLoaderData() {
     'routes/organization.$organizationId.project.$projectId.workspace.$workspaceId',
   );
 }
-
-export const useWorkspaceLoaderFetcher = createFetcherLoadHook(
-  load =>
-    ({
-      organizationId,
-      projectId,
-      workspaceId,
-    }: {
-      organizationId: string;
-      projectId: string;
-      workspaceId: string;
-    }) => {
-      return load(
-        href(`/organization/:organizationId/project/:projectId/workspace/:workspaceId`, {
-          organizationId,
-          projectId,
-          workspaceId,
-        }),
-      );
-    },
-  clientLoader,
-);
 
 export const revalidateWorkspaceActiveRequest = async (requestId: string, workspaceId: string) => {
   const workspaceMeta = await services.workspaceMeta.getByParentId(workspaceId);

@@ -60,7 +60,7 @@ import { ResponseTimelineViewer } from '~/ui/components/viewers/response-timelin
 import { useInsomniaTabContext } from '~/ui/context/app/insomnia-tab-context';
 import { useRunnerContext } from '~/ui/context/app/runner-context';
 import { buildRunnerTabId } from '~/ui/hooks/use-insomnia-tab';
-import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
+import { usePaneDirection } from '~/ui/hooks/use-pane-direction';
 import { useRunnerRequestList } from '~/ui/hooks/use-runner-request-list';
 import {
   cancelExecution,
@@ -75,6 +75,7 @@ import {
   upsertLiveItem,
 } from '~/ui/runner-execution-store';
 import { moveAfter, moveBefore } from '~/ui/utils';
+import { redirectIfResourceMoved } from '~/ui/utils/resource-location';
 
 import type { Route } from './+types/organization.$organizationId.project.$projectId.workspace.$workspaceId.debug.runner';
 
@@ -165,12 +166,9 @@ export const Runner: FC = () => {
   // For backward compatibility，the runnerId we use for testResult in database is no prefix with 'runner_'
   const runnerId = targetFolderId ? targetFolderId : workspaceId;
 
-  const { settings } = useRootLoaderData()!;
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showCLIModal, setShowCLIModal] = useState(false);
-  const [direction, setDirection] = useState<'horizontal' | 'vertical'>(
-    settings.forceVerticalLayout ? 'vertical' : 'horizontal',
-  );
+  const direction = usePaneDirection();
 
   const { updateTabById } = useInsomniaTabContext();
   const { runnerStateMap, updateRunnerState } = useRunnerContext();
@@ -196,26 +194,6 @@ export const Runner: FC = () => {
   }, [delay]);
 
   const { reqList, requestRows, entityMap } = useRunnerRequestList(organizationId, targetFolderId, runnerId);
-
-  useEffect(() => {
-    if (settings.forceVerticalLayout) {
-      setDirection('vertical');
-      return () => {};
-    }
-    // Listen on media query changes
-    const mediaQuery = window.matchMedia('(max-width: 880px)');
-    setDirection(mediaQuery.matches ? 'vertical' : 'horizontal');
-
-    const handleChange = (e: MediaQueryListEvent) => {
-      setDirection(e.matches ? 'vertical' : 'horizontal');
-    };
-
-    mediaQuery.addEventListener('change', handleChange);
-
-    return () => {
-      mediaQuery.removeEventListener('change', handleChange);
-    };
-  }, [settings.forceVerticalLayout, direction]);
 
   const isConsistencyChanged = useMemo(() => {
     if (requestRows.length !== reqList.length) {
@@ -923,6 +901,19 @@ export const Runner: FC = () => {
 };
 
 export default Runner;
+
+// A folder runner's URL captures the folder's collection and project once, so it goes stale when the
+// folder is moved to another collection (or a collection in another project) while the tab is open.
+// Redirect to the same runner at the folder's real location so the page and its breadcrumb follow it.
+export async function clientLoader({ params, request }: Route.ClientLoaderArgs) {
+  const { projectId, workspaceId } = params;
+  const folderId = new URL(request.url).searchParams.get('folder');
+  const folder = folderId ? await services.requestGroup.getById(folderId) : null;
+  if (folder) {
+    await redirectIfResourceMoved(folder, { projectId, workspaceId }, request);
+  }
+  return null;
+}
 
 export interface runCollectionActionParams {
   requests: RequestRow[];

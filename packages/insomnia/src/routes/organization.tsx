@@ -6,7 +6,6 @@ import { href, Outlet, useNavigate, useParams } from 'react-router';
 import * as reactUse from 'react-use';
 
 import { useWorkspaceLoaderData } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId';
-import { useUntrackedProjectsLoaderFetcher } from '~/routes/untracked-projects';
 import { useEditorHistoryTabCleanup } from '~/ui/components/.client/codemirror/editor-history-cleanup';
 import { CommandPalette } from '~/ui/components/command-palette';
 import { Hotkey } from '~/ui/components/hotkey';
@@ -16,13 +15,13 @@ import { useDocBodyKeyboardShortcuts } from '~/ui/components/keydown-binder';
 import { showModal } from '~/ui/components/modals';
 import { SettingsModal, showSettingsModal } from '~/ui/components/modals/settings-modal';
 import { OrganizationSelect } from '~/ui/components/project/organization-select';
-import { AppDataCacheProvider } from '~/ui/context/app/insomnia-app-data-context';
 import { SidebarContext } from '~/ui/context/app/insomnia-sidebar-context';
 import { InsomniaTabProvider } from '~/ui/context/app/insomnia-tab-context';
 import { RunnerProvider } from '~/ui/context/app/runner-context';
 import { useOrganizations } from '~/ui/hooks/use-account-server-data';
 import { useCloseConnection } from '~/ui/hooks/use-close-connection';
 import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
+import { useUntrackedProjects } from '~/ui/hooks/use-untracked-projects';
 
 // Offline-only: the Scratch Pad is reached from the organization select instead of the removed login screen.
 const scratchpadOrganization = {
@@ -85,22 +84,13 @@ const Component = () => {
   const navigate = useNavigate();
   const isScratchpadWorkspace =
     workspaceData?.activeWorkspace && models.workspace.isScratchpad(workspaceData.activeWorkspace);
-  const untrackedProjectsFetcher = useUntrackedProjectsLoaderFetcher();
   const { organizationId } = useParams() as {
     organizationId: string;
     projectId?: string;
     workspaceId?: string;
   };
 
-  useEffect(() => {
-    const isIdleAndUninitialized = untrackedProjectsFetcher.state === 'idle' && !untrackedProjectsFetcher.data;
-    if (isIdleAndUninitialized) {
-      untrackedProjectsFetcher.load();
-    }
-  }, [organizationId, untrackedProjectsFetcher]);
-
-  const untrackedProjects = untrackedProjectsFetcher.data?.untrackedProjects || [];
-  const untrackedWorkspaces = untrackedProjectsFetcher.data?.untrackedWorkspaces || [];
+  const { untrackedProjects, untrackedWorkspaces } = useUntrackedProjects();
   const hasUntrackedData = untrackedProjects.length > 0 || untrackedWorkspaces.length > 0;
   const isLocalOrganization = models.organization.isLocalOrganizationId(organizationId);
 
@@ -129,7 +119,6 @@ const Component = () => {
 
   return (
     <>
-      <AppDataCacheProvider>
         <InsomniaTabProvider>
           <SidebarContext.Provider value={{ isSidebarCollapsed: isSidebarCollapsed ?? false, toggleSidebar }}>
             <div className="h-full w-full">
@@ -280,7 +269,6 @@ const Component = () => {
             </div>
           </SidebarContext.Provider>
         </InsomniaTabProvider>
-      </AppDataCacheProvider>
     </>
   );
 };

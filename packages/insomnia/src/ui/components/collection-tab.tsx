@@ -6,6 +6,7 @@ import { getAuthObjectOrNull } from '~/network/authentication';
 import { useWorkspaceLoaderData } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId';
 import { AuthWrapper } from '~/ui/components/editors/auth/auth-wrapper';
 import { RequestHeadersEditor } from '~/ui/components/editors/request-headers-editor';
+import { countHeaders } from '~/ui/components/editors/request-headers-pairs';
 import { RequestScriptEditor } from '~/ui/components/editors/request-script-editor';
 import { MarkdownEditor } from '~/ui/components/markdown-editor';
 import { WorkspaceEnvironmentsEditor } from '~/ui/components/workspace-environments-editor';
@@ -29,7 +30,10 @@ const tabClassName =
   'flex h-full shrink-0 cursor-pointer items-center justify-between gap-2 px-3 py-1 text-(--hl) outline-hidden transition-colors duration-300 select-none hover:bg-(--hl-sm) hover:text-(--color-font) focus:bg-(--hl-sm) aria-selected:bg-(--hl-xs) aria-selected:text-(--color-font) aria-selected:hover:bg-(--hl-sm) aria-selected:focus:bg-(--hl-sm) data-focus-visible:ring-2 data-focus-visible:ring-(--hl-md) data-focus-visible:ring-inset';
 
 const TabActiveDot = () => (
-  <span className="flex h-6 min-w-6 items-center justify-center rounded-lg border border-solid border-(--hl) p-1 text-xs">
+  <span
+    data-testid="tab-active-dot"
+    className="flex h-6 min-w-6 items-center justify-center rounded-lg border border-solid border-(--hl) p-1 text-xs"
+  >
     <span className="h-2 w-2 rounded-full bg-green-500" />
   </span>
 );
@@ -49,8 +53,7 @@ export const CollectionTab = ({
   const gitVersion = useGitVCSVersion();
 
   const uniqueKey = `${activeWorkspace._id}::${gitVersion}::${vcsVersion}`;
-  const headers = activeWorkspace.headers || [];
-  const headersCount = headers.filter(h => !h.disabled).length;
+  const headersCount = countHeaders(activeWorkspace);
   const workspaceAuth = getAuthObjectOrNull(activeWorkspace.authentication);
   const authIsNone = workspaceAuth === null;
 
@@ -110,7 +113,10 @@ export const CollectionTab = ({
         <Tab className={tabClassName} id="headers">
           <span>Headers</span>
           {headersCount > 0 && (
-            <span className="flex h-6 min-w-6 items-center justify-center rounded-lg border border-solid border-(--hl) p-1 text-xs">
+            <span
+              data-testid="tab-count-badge"
+              className="flex h-6 min-w-6 items-center justify-center rounded-lg border border-solid border-(--hl) p-1 text-xs"
+            >
               {headersCount}
             </span>
           )}
@@ -133,7 +139,11 @@ export const CollectionTab = ({
       </TabPanel>
       <TabPanel className="w-full flex-1 overflow-y-auto" id="headers">
         <ErrorBoundary key={uniqueKey} errorClassName="font-error pad text-center">
-          <RequestHeadersEditor bulk={false} headers={headers} requestType="Workspace" />
+          <RequestHeadersEditor
+            bulk={false}
+            request={activeWorkspace}
+            onChange={patch => patchWorkspace(activeWorkspace._id, patch)}
+          />
         </ErrorBoundary>
       </TabPanel>
       <TabPanel className="w-full flex-1" id="scripts">

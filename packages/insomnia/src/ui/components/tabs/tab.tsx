@@ -5,7 +5,7 @@ import React, { useCallback } from 'react';
 import { Button, GridListItem } from 'react-aria-components';
 
 import { scopeToBgColorMap, scopeToIconMap, scopeToTextColorMap } from '~/common/get-workspace-label';
-import type { WorkspaceFileIssue } from '~/main/git-service';
+import type { WorkspaceFileIssue } from '~/sync/git/repo-file-watcher';
 import { scrollElementIntoView } from '~/ui/utils';
 
 import { type BaseTab, type TabType, useInsomniaTabContext } from '../../context/app/insomnia-tab-context';
@@ -85,6 +85,12 @@ export const InsomniaTab = ({ tab, fileIssue }: { tab: BaseTab; fileIssue?: Work
           {tab.tag}
         </span>
       );
+    }
+
+    if (type === 'example') {
+      // Examples are documents, not HTTP calls: match the sidebar node icon
+      // instead of reusing the request method badge.
+      return <Icon icon="code" />;
     }
 
     if (type === 'folder') {

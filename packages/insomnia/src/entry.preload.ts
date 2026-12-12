@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent, webUtils as webUtilities } from 'electron';
+import type * as Har from 'har-format';
 import type { AuthTypeOAuth2, OAuth2Token, RequestHeader, ResponseTimelineEntry } from 'insomnia-data';
 
 import type {
@@ -362,7 +363,7 @@ const main: Window['main'] = {
       useDynamicMockResponses,
       mockServerAdditionalFiles,
     ),
-  generateCodeSnippet: (options: { har: object; target: string; client: string }) =>
+  generateCodeSnippet: (options: { har: Har.Request; target: string; client: string }) =>
     invokeWithNormalizedError('generateCodeSnippet', options),
   getCodeSnippetTargets: () => invokeWithNormalizedError('getCodeSnippetTargets'),
   exportHarWithRequest: (options: { requestId: string; environmentId?: string; addContentLength?: boolean; purpose?: RenderPurpose }) =>
@@ -477,6 +478,8 @@ const env: Window['env'] = {
   OAUTH_RELAY_URL: process.env.OAUTH_RELAY_URL,
   // Service URL overrides: allow dev/CI to target local or staging backends
   INSOMNIA_API_URL: process.env.INSOMNIA_API_URL,
+  // Dev swimlane name: sent as X-Insomnia-Lane on insomnia-api requests
+  INSOMNIA_API_LANE: process.env.INSOMNIA_API_LANE,
   INSOMNIA_MOCK_API_URL: process.env.INSOMNIA_MOCK_API_URL,
   INSOMNIA_AI_URL: process.env.INSOMNIA_AI_URL,
   INSOMNIA_APP_WEBSITE_URL: process.env.INSOMNIA_APP_WEBSITE_URL,

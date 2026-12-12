@@ -7,6 +7,7 @@ const jsonResponse = (body: unknown) =>
 
 afterEach(() => {
   setFetchImplementation((input, init) => globalThis.fetch(input, init));
+  vi.unstubAllEnvs();
 });
 
 describe('insomniaFetch', () => {
@@ -107,4 +108,5 @@ describe('insomniaFetch', () => {
       'insomniaFetch timed out: GET /v1/test',
     );
   });
+
 });

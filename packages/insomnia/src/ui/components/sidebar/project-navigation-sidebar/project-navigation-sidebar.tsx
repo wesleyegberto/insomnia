@@ -1,6 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { StorageRules } from 'insomnia-data';
-import type { CollectionWorkspaceChildren, RequestGroup, Workspace } from 'insomnia-data';
+import type { CollectionWorkspaceChildren, ExampleSummary, RequestGroup, StorageRules, Workspace } from 'insomnia-data';
 import { models, services } from 'insomnia-data';
 import { fuzzyMatchAll } from 'insomnia-data/common';
 import {
@@ -21,13 +20,14 @@ import { Button as BasicButton } from '~/basic-components/button';
 import { workspaceChildrenKeys } from '~/common/app-data';
 import { filterCollection, flattenCollectionChildren } from '~/common/collection';
 import type { SortOrder } from '~/common/constants';
+import { database } from '~/common/database';
 import { scopeToBgColorMap, scopeToIconMap, scopeToTextColorMap } from '~/common/get-workspace-label';
 import { sortMethodMap } from '~/common/sorting';
 import { useProjectDeleteActionFetcher } from '~/routes/organization.$organizationId.project.$projectId.delete';
 import type { WorkspaceSortOrder } from '~/ui/components/dropdowns/sidebar-project-dropdown';
 import { SidebarShortcutActionsDropdown } from '~/ui/components/dropdowns/sidebar-shortcut-actions-dropdown';
 import { SidebarWorkspaceDropdown } from '~/ui/components/dropdowns/sidebar-workspace-dropdown';
-import { useKeyboardShortcuts } from '~/ui/components/keydown-binder';
+import { matchesKeyBindings, useKeyboardShortcuts } from '~/ui/components/keydown-binder';
 import { showModal } from '~/ui/components/modals';
 import { AlertModal } from '~/ui/components/modals/alert-modal';
 import { NewProjectButton, SidebarSearchField } from '~/ui/components/sidebar/project-navigation-sidebar/components';
@@ -41,7 +41,10 @@ import { useRootLoaderData } from '~/ui/hooks/use-root-loader-data';
 import { isPrimaryClickModifier } from '~/ui/utils';
 
 import { Icon } from '../../icon';
+import { ExampleNode } from './example-node';
 import {
+  areRequestExamplesCollapsed,
+  getIdsWithExpandedChildren,
   getSidebarGridListItemId,
   getSidebarItemParentId,
   getSidebarPinnedHeaderId,
@@ -163,6 +166,53 @@ const ProjectNavigationSidebarInner = (
 
       const collectionChildrenAndMetaByWorkspaceIds = collectionByWorkspaceIds;
 
+      // Group examples by their parent request id across the loaded collection
+      // workspaces. A request that can no longer host examples is hidden
+      // everywhere else, so its cached summaries must not render either: the
+      // app-data update path patches requests in place and cannot re-apply that
+      // filter itself. The read-side filter in `workspace-data.ts` is the primary
+      // gate — this is the fallback for the patched cache.
+      const examplesByRequestId = new Map<string, ExampleSummary[]>();
+      for (const workspaceChildren of collectionByWorkspaceIds.values()) {
+        const hostableRequestIds = new Set(
+          workspaceChildren.data.requestsAndGroups
+            .filter(models.request.isRequest)
+            .filter(models.example.canHostExamples)
+            .map(request => request._id),
+        );
+        for (const example of workspaceChildren.data.examples) {
+          if (!hostableRequestIds.has(example.parentId)) {
+            continue;
+          }
+          const examples = examplesByRequestId.get(example.parentId);
+          if (examples) {
+            examples.push(example);
+          } else {
+            examplesByRequestId.set(example.parentId, [example]);
+          }
+        }
+      }
+      for (const examples of examplesByRequestId.values()) {
+        examples.sort((a, b) => a.metaSortKey - b.metaSortKey);
+      }
+
+      // Examples are searchable rows of the collection tree, matched on the same
+      // fields `filterCollection` searches for requests (name, description).
+      const matchingExampleIds = new Set<string>();
+      if (activeFilter) {
+        for (const examples of examplesByRequestId.values()) {
+          for (const example of examples) {
+            const matches = fuzzyMatchAll(activeFilter, [example.name ?? '', example.description ?? ''], {
+              splitSpace: false,
+              loose: true,
+            });
+            if (matches?.indexes) {
+              matchingExampleIds.add(example._id);
+            }
+          }
+        }
+      }
+
       for (const project of organizationProjects) {
         const projectId = project._id;
         const isProjectCollapsed = !(expandedProjectAndWorkspaceIds ?? []).includes(projectId);
@@ -198,147 +248,217 @@ const ProjectNavigationSidebarInner = (
         }
 
         for (const workspace of allWorkspaces) {
-          const { scope, _id: workspaceId } = workspace;
-          const isCollection = scope === 'collection' || scope === 'design';
-          // Only collection workspace has nested children
-          const isWorkspaceCollapsed = !(isCollection && (expandedProjectAndWorkspaceIds ?? []).includes(workspaceId));
-
-          // Change indicators apply to git and cloud (remote) projects only
-          const showSyncStatus = models.project.isRemoteProject(project) || models.project.isGitProject(project);
-          const workspaceMeta = showSyncStatus ? workspaceMetas.find(wm => wm.parentId === workspaceId) : undefined;
-          const hasUncommittedChanges = !!workspaceMeta?.hasUncommittedChanges;
-          const hasUnpushedChanges = !!workspaceMeta?.hasUnpushedChanges;
-          if (hasUncommittedChanges || hasUnpushedChanges) {
-            const workspaceProjectItem = items.find(i => i.kind === 'project' && i.doc._id === projectId) as Extract<
-              FlatItem,
-              { kind: 'project' }
-            >;
-            if (workspaceProjectItem) {
-              workspaceProjectItem.showSyncStatus = showSyncStatus;
-            }
-          }
-
-          items.push({
-            kind: 'workspace',
-            organizationId,
-            project: project,
-            doc: workspace as Workspace,
-            hasUncommittedChanges,
-            hasUnpushedChanges,
-            collapsed: isWorkspaceCollapsed,
-            hidden: isProjectCollapsed,
-          });
-
-          const requestsAndMetaInWorkspace = collectionChildrenAndMetaByWorkspaceIds.get(
-            workspaceId,
-          ) as CollectionWorkspaceChildren;
-          // build collection children if it's a collection workspace and parent workspace and project are not collapsed or there is an active filter
-          const shouldHideCollectionChildren = isWorkspaceCollapsed || isProjectCollapsed;
-          let collectionChildren =
-            (!shouldHideCollectionChildren || !!activeFilter) && requestsAndMetaInWorkspace
-              ? flattenCollectionChildren(
-                  workspaceId,
-                  shouldHideCollectionChildren,
-                  requestsAndMetaInWorkspace,
-                  collectionSortOrders[workspaceId] || 'type-manual',
-                )
-              : [];
-
-          if (activeFilter) {
-            // apply filter to collection children first
-            collectionChildren = filterCollection(collectionChildren, activeFilter);
-            const collectionChildMatchesFilter = collectionChildren.some(child => !child.hidden);
-            const workspaceMatchesFilter = Boolean(
-              fuzzyMatchAll(
-                activeFilterLower,
-                // Todo: support remote files (cloud sync) in filter
-                [workspace.name?.toLowerCase() || ''],
-                { splitSpace: true, loose: true },
-              )?.indexes,
+            const { scope, _id: workspaceId } = workspace;
+            const isCollection = scope === 'collection' || scope === 'design';
+            // Only collection workspace has nested children
+            const isWorkspaceCollapsed = !(
+              isCollection && (expandedProjectAndWorkspaceIds ?? []).includes(workspaceId)
             );
-            const shouldHide = !collectionChildMatchesFilter && !workspaceMatchesFilter;
-            // If workspace or any of its collection child matches the filter, show the workspace; otherwise hide
-            items.find(i => i.kind === 'workspace' && i.doc._id === workspaceId)!.hidden = shouldHide;
-          }
-          // Show pinned collection children when the workspace is expanded
-          const pinnedCollectionChildren = shouldHideCollectionChildren
-            ? []
-            : // Filter out pinned requests by pinned attribute. Besides, when there is an active filter, also filter out un-matched requests.
-              collectionChildren.filter(child => child.pinned && !(activeFilter ? child.hidden : false));
 
-          if (pinnedCollectionChildren.length > 0) {
-            items.push({
-              kind: 'pinnedHeader',
-              hidden: false,
-              workspaceId,
-              doc: { _id: getSidebarPinnedHeaderId(workspaceId), name: 'Pinned' },
-            });
-          }
+            // Change indicators apply to git and cloud (remote) projects only
+            const showSyncStatus = models.project.isRemoteProject(project) || models.project.isGitProject(project);
+            const workspaceMeta = showSyncStatus ? workspaceMetas.find(wm => wm.parentId === workspaceId) : undefined;
+            const hasUncommittedChanges = !!workspaceMeta?.hasUncommittedChanges;
+            const hasUnpushedChanges = !!workspaceMeta?.hasUnpushedChanges;
+            if (hasUncommittedChanges || hasUnpushedChanges) {
+              const workspaceProjectItem = items.find(i => i.kind === 'project' && i.doc._id === projectId) as Extract<
+                FlatItem,
+                { kind: 'project' }
+              >;
+              if (workspaceProjectItem) {
+                workspaceProjectItem.showSyncStatus = showSyncStatus;
+              }
+            }
 
-          pinnedCollectionChildren.forEach((child, idx) => {
             items.push({
-              kind: 'pinnedRequest',
+              kind: 'workspace',
               organizationId,
               project: project,
-              workspace: workspace as Workspace,
-              children: child.children,
-              ancestors: child.ancestors,
-              doc: child.doc,
-              collapsed: child.collapsed,
-              hidden: false,
-              level: child.level,
-              pinned: child.pinned,
-              isFirstPinned: idx === 0,
-              isLastPinned: idx === pinnedCollectionChildren.length - 1,
+              doc: workspace as Workspace,
+              hasUncommittedChanges,
+              hasUnpushedChanges,
+              collapsed: isWorkspaceCollapsed,
+              hidden: isProjectCollapsed,
             });
-          });
 
-          collectionChildren.forEach(child => {
-            items.push({
-              kind: 'collectionChild',
-              organizationId,
-              project: project,
-              workspace: workspace as Workspace,
-              children: child.children,
-              ancestors: child.ancestors,
-              doc: child.doc,
-              collapsed: child.collapsed,
-              hidden: child.hidden,
-              level: child.level,
-              pinned: child.pinned,
-            });
-            if (models.requestGroup.isRequestGroupId(child.doc._id) && child.children?.length === 0 && !activeFilter) {
-              // If there is a request group with no children, add an empty folder node
+            const requestsAndMetaInWorkspace = collectionChildrenAndMetaByWorkspaceIds.get(workspaceId) as
+              | CollectionWorkspaceChildren
+              | undefined;
+            // build collection children if it's a collection workspace and parent workspace and project are not collapsed or there is an active filter
+            const shouldHideCollectionChildren = isWorkspaceCollapsed || isProjectCollapsed;
+            let collectionChildren =
+              (!shouldHideCollectionChildren || !!activeFilter) && requestsAndMetaInWorkspace
+                ? flattenCollectionChildren(
+                    workspaceId,
+                    shouldHideCollectionChildren,
+                    requestsAndMetaInWorkspace,
+                    collectionSortOrders[workspaceId] || 'type-manual',
+                  )
+                : [];
+
+            if (activeFilter) {
+              // apply filter to collection children first
+              collectionChildren = filterCollection(collectionChildren, activeFilter);
+              // A matching example keeps its request and that request's folders
+              // visible, the same way a matching request keeps its ancestors.
+              const collectionChildrenById = new Map(collectionChildren.map(child => [child.doc._id, child]));
+              collectionChildren.forEach(child => {
+                const hasMatchingExample = (examplesByRequestId.get(child.doc._id) ?? []).some(example =>
+                  matchingExampleIds.has(example._id),
+                );
+                if (!models.request.isRequest(child.doc) || !hasMatchingExample) {
+                  return;
+                }
+                child.hidden = false;
+                (child.ancestors ?? []).forEach(ancestorId => {
+                  const ancestor = collectionChildrenById.get(ancestorId);
+                  if (ancestor) {
+                    ancestor.hidden = false;
+                  }
+                });
+              });
+              const collectionChildMatchesFilter = collectionChildren.some(child => !child.hidden);
+              const workspaceMatchesFilter = Boolean(
+                fuzzyMatchAll(
+                  activeFilterLower,
+                  // Todo: support remote files (cloud sync) in filter
+                  [workspace.name?.toLowerCase() || ''],
+                  { splitSpace: true, loose: true },
+                )?.indexes,
+              );
+              const shouldHide = !collectionChildMatchesFilter && !workspaceMatchesFilter;
+              // If workspace or any of its collection child matches the filter, show the workspace; otherwise hide
+              items.find(i => i.kind === 'workspace' && i.doc._id === workspaceId)!.hidden = shouldHide;
+            }
+            // Show pinned collection children when the workspace is expanded
+            const pinnedCollectionChildren = shouldHideCollectionChildren
+              ? []
+              : // Filter out pinned requests by pinned attribute. Besides, when there is an active filter, also filter out un-matched requests.
+                collectionChildren.filter(child => child.pinned && !(activeFilter ? child.hidden : false));
+
+            if (pinnedCollectionChildren.length > 0) {
               items.push({
-                kind: 'emptyFolder',
-                organizationId,
-                project,
-                workspace: workspace as Workspace,
-                requestGroup: child.doc as RequestGroup,
-                doc: { _id: `empty-folder-${child.doc._id}`, name: '' },
-                hidden: child.collapsed,
-                level: child.level,
+                kind: 'pinnedHeader',
+                hidden: false,
+                workspaceId,
+                doc: { _id: getSidebarPinnedHeaderId(workspaceId), name: 'Pinned' },
               });
             }
-          });
 
-          // Data not loaded yet for this workspace (still fetching) — don't show the "empty collection" placeholder
-          const isCollectionDataPending = pendingCollectionWorkspaceIds.has(workspaceId);
-          if (
-            collectionChildren.length === 0 &&
-            !shouldHideCollectionChildren &&
-            !activeFilter &&
-            !isCollectionDataPending
-          ) {
-            items.push({
-              kind: 'emptyCollection',
-              organizationId,
-              project: project,
-              workspace: workspace as Workspace,
-              doc: { _id: `empty-collection-${(workspace as Workspace)._id}`, name: '' },
-              hidden: false,
+            pinnedCollectionChildren.forEach((child, idx) => {
+              items.push({
+                kind: 'pinnedRequest',
+                organizationId,
+                project: project,
+                workspace: workspace as Workspace,
+                children: child.children,
+                ancestors: child.ancestors,
+                doc: child.doc,
+                collapsed: child.collapsed,
+                hidden: false,
+                level: child.level,
+                pinned: child.pinned,
+                isFirstPinned: idx === 0,
+                isLastPinned: idx === pinnedCollectionChildren.length - 1,
+              });
             });
-          }
+
+            // The workspace children may not be cached yet (a collapsed workspace
+            // is not fetched), so this lookup has to tolerate an absent entry:
+            // the loop below is empty then, but the map is built either way.
+            const requestMetaByParentId = new Map(
+              (requestsAndMetaInWorkspace?.dataMetas.allRequestMetas ?? [])
+                .filter(models.requestMeta.isRequestMeta)
+                .map(meta => [meta.parentId, meta] as const),
+            );
+
+            collectionChildren.forEach(child => {
+              // A request's rows are its examples — all of them normally, only
+              // the matching ones while a filter is active.
+              const allExamples = models.request.isRequest(child.doc)
+                ? (examplesByRequestId.get(child.doc._id) ?? [])
+                : [];
+              const examples = activeFilter
+                ? allExamples.filter(example => matchingExampleIds.has(example._id))
+                : allExamples;
+              const hasChildren = examples.length > 0;
+              // A request's children are its examples: reuse the same `collapsed`
+              // field folders use, sourced from the app-data cache. A request with
+              // no stored meta (fresh clone, import) starts collapsed.
+              const requestMeta = requestMetaByParentId.get(child.doc._id);
+              // While filtering, the tree is force-expanded (the loader ignores
+              // parentIsCollapsed then), so a persisted collapse must not hide
+              // the examples of a matching request.
+              const collapsed = areRequestExamplesCollapsed({
+                requestCollapsed: child.collapsed,
+                hasExamples: hasChildren,
+                activeFilter: Boolean(activeFilter),
+                requestMetaCollapsed: requestMeta?.collapsed,
+              });
+              items.push({
+                kind: 'collectionChild',
+                organizationId,
+                project: project,
+                workspace: workspace as Workspace,
+                children: child.children,
+                ancestors: child.ancestors,
+                doc: child.doc,
+                collapsed,
+                hidden: child.hidden,
+                level: child.level,
+                pinned: child.pinned,
+                hasChildren,
+              });
+              if (!child.hidden && hasChildren && !collapsed) {
+                examples.forEach(example => {
+                  items.push({
+                    kind: 'example',
+                    organizationId,
+                    project: project,
+                    workspace: workspace as Workspace,
+                    doc: example,
+                    hidden: false,
+                    level: child.level + 1,
+                  });
+                });
+              }
+              if (
+                models.requestGroup.isRequestGroupId(child.doc._id) &&
+                child.children?.length === 0 &&
+                !activeFilter
+              ) {
+                // If there is a request group with no children, add an empty folder node
+                items.push({
+                  kind: 'emptyFolder',
+                  organizationId,
+                  project,
+                  workspace: workspace as Workspace,
+                  requestGroup: child.doc as RequestGroup,
+                  doc: { _id: `empty-folder-${child.doc._id}`, name: '' },
+                  hidden: child.collapsed,
+                  level: child.level,
+                });
+              }
+            });
+
+            // Data not loaded yet for this workspace (still fetching) — don't show the "empty collection" placeholder
+            const isCollectionDataPending = pendingCollectionWorkspaceIds.has(workspaceId);
+            if (
+              collectionChildren.length === 0 &&
+              !shouldHideCollectionChildren &&
+              !activeFilter &&
+              !isCollectionDataPending
+            ) {
+              items.push({
+                kind: 'emptyCollection',
+                organizationId,
+                project: project,
+                workspace: workspace as Workspace,
+                doc: { _id: `empty-collection-${(workspace as Workspace)._id}`, name: '' },
+                hidden: false,
+              });
+            }
+
         }
 
         // If project or any of its descendant workspace/collection child matches the filter, show the project; otherwise hide
@@ -567,7 +687,8 @@ const ProjectNavigationSidebarInner = (
         const requestGroupMeta = requestGroupMetas.find(meta => meta.parentId === requestGroupId);
         return {
           requestGroupId,
-          collapsed: collapsed ?? (requestGroupMeta ? !requestGroupMeta.collapsed : true),
+          // A folder without a meta renders collapsed (see flattenCollectionChildren), so toggling it expands it
+          collapsed: collapsed ?? (requestGroupMeta ? !requestGroupMeta.collapsed : false),
         };
       });
 
@@ -595,6 +716,93 @@ const ProjectNavigationSidebarInner = (
     },
     [activeFilter, queryClient],
   );
+
+  const toggleRequest = useCallback(
+    async (requestId: string, collapsed: boolean) => {
+      // A filtered tree is force-expanded, so a click on a disclosure arrow has
+      // nothing to collapse; persist nothing (same rule as folders above).
+      if (activeFilter) {
+        return;
+      }
+      const requestMeta = await services.requestMeta.getByParentId(requestId);
+      if ((requestMeta?.collapsed ?? true) === collapsed) {
+        return;
+      }
+      await services.requestMeta.updateOrCreateByParentId(requestId, { collapsed });
+    },
+    [activeFilter],
+  );
+
+  // Ids of expanded items that have at least one expanded immediate child, i.e. the items "Collapse All" has something to do for.
+  // Filtering force-expands every item and toggling is disabled meanwhile, so nothing can be collapsed then.
+  const idsWithExpandedChildren = useMemo(
+    () => (activeFilter ? new Set<string>() : getIdsWithExpandedChildren(flatItems)),
+    [activeFilter, flatItems],
+  );
+
+  // Collapse the immediate children of a project (collections), collection or folder (sub-folders
+  // and open examples sections).
+  const collapseAllChildren = useCallback(
+    async (item: FlatItem) => {
+      if (activeFilter || !idsWithExpandedChildren.has(item.doc._id)) {
+        return;
+      }
+      if (item.kind === 'project') {
+        const workspaceIds = new Set(organizationWorkspaces.filter(w => w.parentId === item.doc._id).map(w => w._id));
+        setExpandedProjectAndWorkspaceIds((expandedProjectAndWorkspaceIds || []).filter(id => !workspaceIds.has(id)));
+        return;
+      }
+      if (item.kind !== 'workspace' && item.kind !== 'collectionChild') {
+        return;
+      }
+      const workspace = item.kind === 'workspace' ? item.doc : item.workspace;
+      const expandedChildFolderIds = flatItems
+        .filter(
+          i =>
+            i.kind === 'collectionChild' &&
+            i.doc.parentId === item.doc._id &&
+            models.requestGroup.isRequestGroup(i.doc) &&
+            !i.collapsed,
+        )
+        .map(i => i.doc._id);
+      // A request's "children" are its examples; its collapse flag lives on the
+      // request meta, not on the request-group meta above.
+      const expandedExampleRequestIds = flatItems
+        .filter(
+          i =>
+            i.kind === 'collectionChild' &&
+            i.doc.parentId === item.doc._id &&
+            models.request.isRequest(i.doc) &&
+            Boolean(i.hasChildren) &&
+            !i.collapsed,
+        )
+        .map(i => i.doc._id);
+      const bufferId = await database.bufferChangesIndefinitely();
+      try {
+        await toggleRequestGroups(expandedChildFolderIds, workspace, true);
+        await Promise.all(
+          expandedExampleRequestIds.map(requestId =>
+            services.requestMeta.updateOrCreateByParentId(requestId, { collapsed: true }),
+          ),
+        );
+      } finally {
+        await database.flushChanges(bufferId);
+      }
+    },
+    [
+      activeFilter,
+      expandedProjectAndWorkspaceIds,
+      flatItems,
+      idsWithExpandedChildren,
+      organizationWorkspaces,
+      setExpandedProjectAndWorkspaceIds,
+      toggleRequestGroups,
+    ],
+  );
+
+  // "Collapse All" menu handler for an item, only provided when it has something to collapse
+  const getCollapseAllHandler = (item: FlatItem) =>
+    idsWithExpandedChildren.has(item.doc._id) ? () => collapseAllChildren(item) : undefined;
 
   const parentRef = useRef<HTMLDivElement>(null);
   const shortcutCreateTriggerRef = useRef<HTMLElement | null>(null);
@@ -653,9 +861,13 @@ const ProjectNavigationSidebarInner = (
     onWorkspaceReorder: handleLocalWorkspaceReorder,
     expandedProjectAndWorkspaceIds,
     depthOffset: treeDepthOffset,
+    // Filtered rows are a subset: a midpoint computed from them would not match
+    // the order the items actually land in.
+    disableReorder: Boolean(activeFilter),
   });
   const { selectedItemId, routeInfo } = useProjectNavigationSidebarNavigation({
     toggleRequestGroups,
+    toggleRequest,
     expandProjectOrWorkspaces,
     visibleFlatItems,
     virtualizer,
@@ -776,364 +988,410 @@ const ProjectNavigationSidebarInner = (
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden" data-testid="global-navigation-sidebar">
-      {focusedWorkspaceId ? (
-        <div className={focusTransition === 'in' ? 'animate-[sidebar-focus-in_200ms_ease-out]' : ''}>
-          <div
-            ref={setFocusedWorkspaceHeaderNode}
-            className="group flex items-center gap-1 px-(--padding-sm) pt-(--padding-sm)"
-            // Mirrors WorkspaceNode's row attributes so this header stands in for the
-            // (now-hidden) workspace row — e.g. for anything keyed off `workspace-node-*`.
-            data-testid={focusedWorkspaceItem ? `workspace-node-${focusedWorkspaceItem.doc.name}` : undefined}
-            data-project={focusedWorkspaceItem?.project.name}
-          >
-            <TooltipTrigger delay={300}>
-              <BasicButton
-                aria-label="Back to all projects"
-                onPress={exitFocus}
-                className="flex aspect-square h-6 shrink-0 items-center justify-center rounded-xs px-1 text-(--color-font) ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
+      <>
+          {focusedWorkspaceId ? (
+            <div className={focusTransition === 'in' ? 'animate-[sidebar-focus-in_200ms_ease-out]' : ''}>
+              <div
+                ref={setFocusedWorkspaceHeaderNode}
+                className="group flex items-center gap-1 px-(--padding-sm) pt-(--padding-sm)"
+                // Mirrors WorkspaceNode's row attributes so this header stands in for the
+                // (now-hidden) workspace row — e.g. for anything keyed off `workspace-node-*`.
+                data-testid={focusedWorkspaceItem ? `workspace-node-${focusedWorkspaceItem.doc.name}` : undefined}
+                data-project={focusedWorkspaceItem?.project.name}
               >
-                <Icon icon="chevron-left" className="h-3 w-3" />
-              </BasicButton>
-              <Tooltip
-                placement="bottom"
-                className="rounded-md border border-solid border-(--hl-sm) bg-(--color-bg) px-3 py-1.5 text-xs text-(--color-font) shadow-lg select-none"
-              >
-                Back to all projects
-              </Tooltip>
-            </TooltipTrigger>
-            <div
-              className={`${scopeToBgColorMap[focusedWorkspaceScope]} ${scopeToTextColorMap[focusedWorkspaceScope]} flex h-5 w-5 shrink-0 items-center justify-center rounded-sm`}
-            >
-              <Icon icon={scopeToIconMap[focusedWorkspaceScope]} className="h-3 w-3" />
-            </div>
-            <span
-              onClick={e => {
-                if (focusedWorkspaceItem) {
-                  tabNavigate(
-                    {
-                      organization: organizationId,
-                      project: focusedWorkspaceItem.project,
-                      workspace: focusedWorkspaceItem.doc,
-                      item: focusedWorkspaceItem.doc,
-                    },
-                    { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
-                  );
-                }
-              }}
-              className="flex-1 truncate rounded-xs p-1 font-semibold text-(--color-font) transition-colors hover:cursor-pointer hover:bg-(--hl-xs)"
-            >
-              {focusedWorkspaceItem?.doc.name || 'API Collection'}
-            </span>
-            <div className="ml-auto shrink-0">
-              {focusedWorkspaceItem && (
-                <SidebarWorkspaceDropdown
-                  workspace={focusedWorkspaceItem.doc}
-                  project={focusedWorkspaceItem.project}
-                  organizationId={organizationId}
-                  sortOrder={collectionSortOrders[focusedWorkspaceId] ?? 'type-manual'}
-                  onSortOrderChange={(newOrder: SortOrder) => {
-                    setCollectionSortOrders(prev => ({ ...prev, [focusedWorkspaceId]: newOrder }));
-                  }}
-                  forceShowTrigger
-                  isOpen={isFocusedWorkspaceMenuOpen}
-                  onOpenChange={setIsFocusedWorkspaceMenuOpen}
-                  onRename={() => showRenameModal(focusedWorkspaceItem)}
-                  onDelete={() => showDeleteModal(focusedWorkspaceItem)}
-                />
-              )}
-            </div>
-          </div>
-          <div className="flex justify-between gap-1 p-(--padding-sm)">
-            <SidebarSearchField value={filterInputValue} isDisabled={false} onChange={setFilterInputValue} />
-          </div>
-        </div>
-      ) : (
-        <div className="flex justify-between gap-1 p-(--padding-sm)">
-          <SidebarSearchField
-            value={filterInputValue}
-            isDisabled={organizationProjects.length === 0}
-            onChange={setFilterInputValue}
-          />
-          {!isScratchPadOrganization && <NewProjectButton onPress={onCreateProject} />}
-        </div>
-      )}
-
-      <div
-        ref={parentRef}
-        className="group/tree flex-1 overflow-y-auto pb-(--padding-sm)"
-        data-testid="project-navigation-tree-container"
-        onKeyDownCapture={(e: React.KeyboardEvent) => {
-          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Delete') {
-            return;
-          }
-          const active = document.activeElement;
-          if (!(active instanceof HTMLElement)) {
-            return;
-          }
-          // Only act when the row itself is focused, not an inner control (button/input).
-          const rowEl = active.closest('[data-key]');
-          if (!rowEl || rowEl !== active) {
-            return;
-          }
-          if (e.key === 'Delete') {
-            const { focusedItem } = getFocusedItem();
-            if (
-              !focusedItem ||
-              (focusedItem.kind !== 'project' &&
-                focusedItem.kind !== 'workspace' &&
-                focusedItem.kind !== 'collectionChild' &&
-                focusedItem.kind !== 'pinnedRequest')
-            ) {
-              return;
-            }
-            e.preventDefault();
-            e.stopPropagation();
-            showDeleteModal(focusedItem);
-            return;
-          }
-          const docId = (active.dataset.key || '').replace(/^pinned-request-/, '');
-          const item = visibleFlatItems.find(i => i.doc._id === docId && i.kind !== 'pinnedRequest');
-          if (!item) {
-            return;
-          }
-          // ArrowRight expands a collapsed item; ArrowLeft collapses an expanded one.
-          const expand = e.key === 'ArrowRight';
-          const isExpandable =
-            (item.kind === 'collectionChild' && models.requestGroup.isRequestGroup(item.doc)) ||
-            item.kind === 'project' ||
-            item.kind === 'workspace';
-          if (!isExpandable || item.collapsed !== expand) {
-            return;
-          }
-          e.preventDefault();
-          e.stopPropagation();
-          if (item.kind === 'collectionChild') {
-            toggleRequestGroups([docId], item.workspace, !expand);
-          } else {
-            toggleProjectOrWorkspace(docId);
-          }
-        }}
-      >
-        <div
-          key={focusedWorkspaceId ?? '__all__'}
-          className={
-            focusTransition === 'in'
-              ? 'animate-[sidebar-focus-in_200ms_ease-out]'
-              : focusTransition === 'out'
-                ? 'animate-[sidebar-focus-out_200ms_ease-out]'
-                : ''
-          }
-        >
-          <GridList
-            aria-label="Project Navigation Tree"
-            items={virtualizer.getVirtualItems()}
-            style={{ height: virtualizer.getTotalSize(), position: 'relative' }}
-            className="outline-hidden"
-            selectedKeys={selectedKeys}
-            onSelectionChange={setSelectedKeys}
-            selectionMode="single"
-            disabledKeys={pinnedHeaderKeys}
-            disabledBehavior="all"
-            dragAndDropHooks={sidebarDragAndDropHooks}
-          >
-            {virtualItem => {
-              const item = visibleFlatItems[virtualItem.index];
-              if (!item) return null;
-
-              // Keep the focus ring on the targeted item while the create dropdown is open,
-              // since keyboard focus has moved into the dropdown menu.
-              const isShortcutTarget =
-                isShortcutCreateOpen && shortcutTargetItemId === item.doc._id && item.kind !== 'pinnedRequest';
-
-              return (
-                <GridListItem
-                  key={getSidebarGridListItemId(item)}
-                  id={getSidebarGridListItemId(item)}
-                  data-node-type={item.kind}
-                  data-parent-id={getSidebarItemParentId(item)}
-                  data-index={virtualItem.index}
-                  textValue={item.doc.name || item.kind}
-                  onAuxClick={e => {
-                    if (e.button === 1 && item.kind === 'collectionChild') {
-                      e.preventDefault();
+                <TooltipTrigger delay={300}>
+                  <BasicButton
+                    aria-label="Back to all projects"
+                    onPress={exitFocus}
+                    className="flex aspect-square h-6 shrink-0 items-center justify-center rounded-xs px-1 text-(--color-font) ring-1 ring-transparent transition-all hover:bg-(--hl-xs) focus:ring-(--hl-md) focus:ring-inset aria-pressed:bg-(--hl-sm)"
+                  >
+                    <Icon icon="chevron-left" className="h-3 w-3" />
+                  </BasicButton>
+                  <Tooltip
+                    placement="bottom"
+                    className="rounded-md border border-solid border-(--hl-sm) bg-(--color-bg) px-3 py-1.5 text-xs text-(--color-font) shadow-lg select-none"
+                  >
+                    Back to all projects
+                  </Tooltip>
+                </TooltipTrigger>
+                <div
+                  className={`${scopeToBgColorMap[focusedWorkspaceScope]} ${scopeToTextColorMap[focusedWorkspaceScope]} flex h-5 w-5 shrink-0 items-center justify-center rounded-sm`}
+                >
+                  <Icon icon={scopeToIconMap[focusedWorkspaceScope]} className="h-3 w-3" />
+                </div>
+                <span
+                  onClick={e => {
+                    if (focusedWorkspaceItem) {
                       tabNavigate(
                         {
                           organization: organizationId,
-                          project: item.project,
-                          workspace: item.workspace,
-                          item: item.doc,
+                          project: focusedWorkspaceItem.project,
+                          workspace: focusedWorkspaceItem.doc,
+                          item: focusedWorkspaceItem.doc,
                         },
-                        { withTab: true, shouldNavigate: true, searchParams },
+                        { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
                       );
                     }
                   }}
-                  onPress={async e => {
-                    const docId = item.doc._id;
-                    if (item.kind === 'project') {
-                      if (routeInfo?.resourceId === docId) {
-                        toggleProjectOrWorkspace(docId);
-                      } else {
-                        !isScratchPad && navigate(`/organization/${organizationId}/project/${docId}`);
-                      }
-                    } else if (item.kind === 'workspace') {
-                      if (item.doc.scope === 'collection' && enableCollectionFocus) {
-                        // Narrow the sidebar into this collection's tree, and open it
-                        // in the main pane if it isn't already active.
-                        focusWorkspace(docId, item.project._id);
-                        if (routeInfo?.resourceId !== docId || routeInfo?.routeId === 'runner') {
+                  className="flex-1 truncate rounded-xs p-1 font-semibold text-(--color-font) transition-colors hover:cursor-pointer hover:bg-(--hl-xs)"
+                >
+                  {focusedWorkspaceItem?.doc.name || 'API Collection'}
+                </span>
+                <div className="ml-auto shrink-0">
+                  {focusedWorkspaceItem && (
+                    <SidebarWorkspaceDropdown
+                      workspace={focusedWorkspaceItem.doc}
+                      project={focusedWorkspaceItem.project}
+                      organizationId={organizationId}
+                      sortOrder={collectionSortOrders[focusedWorkspaceId] ?? 'type-manual'}
+                      onSortOrderChange={(newOrder: SortOrder) => {
+                        setCollectionSortOrders(prev => ({ ...prev, [focusedWorkspaceId]: newOrder }));
+                      }}
+                      forceShowTrigger
+                      isOpen={isFocusedWorkspaceMenuOpen}
+                      onOpenChange={setIsFocusedWorkspaceMenuOpen}
+                      onRename={() => showRenameModal(focusedWorkspaceItem)}
+                      onCollapseAll={getCollapseAllHandler(focusedWorkspaceItem)}
+                      onDelete={() => showDeleteModal(focusedWorkspaceItem)}
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="flex justify-between gap-1 p-(--padding-sm)">
+                <SidebarSearchField value={filterInputValue} isDisabled={false} onChange={setFilterInputValue} />
+              </div>
+            </div>
+          ) : (
+            <div className="flex justify-between gap-1 p-(--padding-sm)">
+              <SidebarSearchField
+                value={filterInputValue}
+                isDisabled={organizationProjects.length === 0}
+                onChange={setFilterInputValue}
+              />
+              {!isScratchPadOrganization && <NewProjectButton onPress={onCreateProject} />}
+            </div>
+          )}
+
+          <div
+            ref={parentRef}
+            className="group/tree flex-1 overflow-y-auto pb-(--padding-sm)"
+            data-testid="project-navigation-tree-container"
+            onKeyDownCapture={(e: React.KeyboardEvent) => {
+              // Collapse All is handled here rather than with useKeyboardShortcuts: each row's react-aria keyboard
+              // handling runs in React's capture phase and stops arrow keys (with or without modifiers) before a
+              // native listener on this container would see them. Text fields keep their own Shift+Left selection.
+              const target = e.target as HTMLElement;
+              if (
+                !target.isContentEditable &&
+                !target.closest('input, textarea') &&
+                matchesKeyBindings(e, settings.hotKeyRegistry.sidebar_collapseAll)
+              ) {
+                e.preventDefault();
+                e.stopPropagation();
+                const { focusedItem, selectedFlatItem } = getFocusedItem();
+                const targetItem = focusedItem ?? selectedFlatItem;
+                if (!targetItem || !idsWithExpandedChildren.has(targetItem.doc._id)) {
+                  return;
+                }
+                collapseAllChildren(targetItem);
+                return;
+              }
+              if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Delete') {
+                return;
+              }
+              // Arrows with a modifier are not plain expand/collapse (e.g. Cmd+Alt+Left switches tabs)
+              if (
+                (e.key === 'ArrowRight' || e.key === 'ArrowLeft') &&
+                (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey)
+              ) {
+                return;
+              }
+              const active = document.activeElement;
+              if (!(active instanceof HTMLElement)) {
+                return;
+              }
+              // Only act when the row itself is focused, not an inner control (button/input).
+              const rowEl = active.closest('[data-key]');
+              if (!rowEl || rowEl !== active) {
+                return;
+              }
+              if (e.key === 'Delete') {
+                const { focusedItem } = getFocusedItem();
+                if (
+                  !focusedItem ||
+                  (focusedItem.kind !== 'project' &&
+                    focusedItem.kind !== 'workspace' &&
+                    focusedItem.kind !== 'collectionChild' &&
+                    focusedItem.kind !== 'pinnedRequest')
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                showDeleteModal(focusedItem);
+                return;
+              }
+              const docId = (active.dataset.key || '').replace(/^pinned-request-/, '');
+              const item = visibleFlatItems.find(i => i.doc._id === docId && i.kind !== 'pinnedRequest');
+              if (!item) {
+                return;
+              }
+              // ArrowRight expands a collapsed item; ArrowLeft collapses an expanded one.
+              const expand = e.key === 'ArrowRight';
+              const isFolder = item.kind === 'collectionChild' && models.requestGroup.isRequestGroup(item.doc);
+              const isCollapsibleRequest = item.kind === 'collectionChild' && Boolean(item.hasChildren);
+              const isExpandable =
+                isFolder || isCollapsibleRequest || item.kind === 'project' || item.kind === 'workspace';
+              if (!isExpandable || item.collapsed !== expand) {
+                return;
+              }
+              e.preventDefault();
+              e.stopPropagation();
+              if (isFolder) {
+                toggleRequestGroups([docId], item.workspace, !expand);
+              } else if (isCollapsibleRequest) {
+                toggleRequest(docId, !expand);
+              } else {
+                toggleProjectOrWorkspace(docId);
+              }
+            }}
+          >
+            <div
+              key={focusedWorkspaceId ?? '__all__'}
+              className={
+                focusTransition === 'in'
+                  ? 'animate-[sidebar-focus-in_200ms_ease-out]'
+                  : focusTransition === 'out'
+                    ? 'animate-[sidebar-focus-out_200ms_ease-out]'
+                    : ''
+              }
+            >
+              <GridList
+                aria-label="Project Navigation Tree"
+                items={virtualizer.getVirtualItems()}
+                style={{ height: virtualizer.getTotalSize(), position: 'relative' }}
+                className="outline-hidden"
+                selectedKeys={selectedKeys}
+                onSelectionChange={setSelectedKeys}
+                selectionMode="single"
+                disabledKeys={pinnedHeaderKeys}
+                disabledBehavior="all"
+                dragAndDropHooks={sidebarDragAndDropHooks}
+              >
+                {virtualItem => {
+                  const item = visibleFlatItems[virtualItem.index];
+                  if (!item) return null;
+
+                  // Keep the focus ring on the targeted item while the create dropdown is open,
+                  // since keyboard focus has moved into the dropdown menu.
+                  const isShortcutTarget =
+                    isShortcutCreateOpen && shortcutTargetItemId === item.doc._id && item.kind !== 'pinnedRequest';
+
+                  return (
+                    <GridListItem
+                      key={getSidebarGridListItemId(item)}
+                      id={getSidebarGridListItemId(item)}
+                      data-node-type={item.kind}
+                      data-parent-id={getSidebarItemParentId(item)}
+                      data-index={virtualItem.index}
+                      textValue={item.doc.name || item.kind}
+                      onAuxClick={e => {
+                        if (e.button === 1 && (item.kind === 'collectionChild' || item.kind === 'example')) {
+                          e.preventDefault();
                           tabNavigate(
                             {
                               organization: organizationId,
                               project: item.project,
-                              workspace: item.doc,
+                              workspace: item.workspace,
                               item: item.doc,
                             },
-                            { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                            { withTab: true, shouldNavigate: true, searchParams },
                           );
                         }
-                      } else if (routeInfo?.resourceId === docId && routeInfo?.routeId !== 'runner') {
-                        toggleProjectOrWorkspace(docId);
-                      } else {
-                        tabNavigate(
-                          {
-                            organization: organizationId,
-                            project: item.project,
-                            workspace: item.doc,
-                            item: item.doc,
-                          },
-                          { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
-                        );
-                      }
-                    } else if (item.kind === 'emptyCollection') {
-                      const emptyCollectionWorkspace = item.workspace;
-                      if (emptyCollectionWorkspace) {
-                        focusWorkspace(emptyCollectionWorkspace._id, item.project._id);
-                        tabNavigate(
-                          {
-                            organization: organizationId,
-                            project: item.project,
-                            workspace: emptyCollectionWorkspace,
-                            item: emptyCollectionWorkspace,
-                          },
-                          { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
-                        );
-                      }
-                    } else if (item.kind === 'collectionChild' || item.kind === 'pinnedRequest') {
-                      // Clicking anything inside a collection (folder, request, etc.) focuses it.
-                      // Guard so re-clicking within an already-focused collection doesn't replay the transition.
-                      if (enableCollectionFocus && focusedWorkspaceId !== item.workspace._id) {
-                        focusWorkspace(item.workspace._id, item.project._id);
-                      }
-                      if (
-                        routeInfo?.resourceId === docId &&
-                        models.requestGroup.isRequestGroupId(docId) &&
-                        routeInfo?.routeId !== 'runner'
-                      ) {
-                        toggleRequestGroups([docId], item.workspace);
-                      } else {
-                        tabNavigate(
-                          {
-                            organization: organizationId,
-                            project: item.project,
-                            workspace: item.workspace,
-                            item: item.doc,
-                          },
-                          { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
-                        );
-                      }
-                    }
-                  }}
-                  className={`group rounded-xs outline-hidden select-none data-focus-visible:z-10 data-focus-visible:ring-2 data-focus-visible:ring-(--color-surprise) data-focus-visible:ring-inset ${isShortcutTarget ? 'z-10 ring-2 ring-(--color-surprise) ring-inset' : ''}`}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    height: `${virtualItem.size}px`,
-                    transform: `translateY(${virtualItem.start}px)`,
-                  }}
-                >
-                  {item.kind === 'project' && (
-                    <ProjectNode
-                      item={item}
-                      onToggle={toggleProjectOrWorkspace}
-                      storageRules={storageRules}
-                      sortOrder={projectWorkspaceSortOrder[item.doc._id] || 'type-manual'}
-                      onSortOrderChange={newSortOrder =>
-                        setProjectWorkspaceSortOrder(prev => {
-                          const newProjectWorkspaceSortOrder = { ...prev, [item.doc._id]: newSortOrder };
-                          return newProjectWorkspaceSortOrder;
-                        })
-                      }
-                      onDelete={() => showDeleteModal(item)}
-                    />
-                  )}
-
-                  {item.kind === 'workspace' && (
-                    <WorkspaceNode
-                      item={item}
-                      onToggle={toggleProjectOrWorkspace}
-                      sortOrder={collectionSortOrders[item.doc._id] || 'type-manual'}
-                      onSortOrderChange={newSortOder => {
-                        if (item.doc.scope === 'collection') {
-                          setCollectionSortOrders(prev => {
-                            const newCollectionSortOrders = { ...prev, [item.doc._id]: newSortOder };
-                            return newCollectionSortOrders;
-                          });
+                      }}
+                      onPress={async e => {
+                        const docId = item.doc._id;
+                        if (item.kind === 'project') {
+                          if (routeInfo?.resourceId === docId) {
+                            toggleProjectOrWorkspace(docId);
+                          } else {
+                            !isScratchPad &&
+                            !isScratchPad && navigate(`/organization/${organizationId}/project/${docId}`);
+                          }
+                        } else if (item.kind === 'workspace') {
+                          if (item.doc.scope === 'collection' && enableCollectionFocus) {
+                            // Narrow the sidebar into this collection's tree, and open it
+                            // in the main pane if it isn't already active.
+                            focusWorkspace(docId, item.project._id);
+                            if (routeInfo?.resourceId !== docId || routeInfo?.routeId === 'runner') {
+                              tabNavigate(
+                                {
+                                  organization: organizationId,
+                                  project: item.project,
+                                  workspace: item.doc,
+                                  item: item.doc,
+                                },
+                                { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                              );
+                            }
+                          } else if (routeInfo?.resourceId === docId && routeInfo?.routeId !== 'runner') {
+                            toggleProjectOrWorkspace(docId);
+                          } else {
+                            tabNavigate(
+                              {
+                                organization: organizationId,
+                                project: item.project,
+                                workspace: item.doc,
+                                item: item.doc,
+                              },
+                              { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                            );
+                          }
+                        } else if (item.kind === 'emptyCollection') {
+                          const emptyCollectionWorkspace = item.workspace;
+                          if (emptyCollectionWorkspace) {
+                            focusWorkspace(emptyCollectionWorkspace._id, item.project._id);
+                            tabNavigate(
+                              {
+                                organization: organizationId,
+                                project: item.project,
+                                workspace: emptyCollectionWorkspace,
+                                item: emptyCollectionWorkspace,
+                              },
+                              { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                            );
+                          }
+                        } else if (
+                          item.kind === 'collectionChild' ||
+                          item.kind === 'pinnedRequest' ||
+                          item.kind === 'example'
+                        ) {
+                          // Guard so re-clicking within an already-focused collection doesn't replay the transition.
+                          if (enableCollectionFocus && focusedWorkspaceId !== item.workspace._id) {
+                            focusWorkspace(item.workspace._id, item.project._id);
+                          }
+                          // Folder and collection rows toggle when they are already
+                          // active; a request row does the same for its examples.
+                          const isActiveRow = routeInfo?.resourceId === docId && routeInfo?.routeId !== 'runner';
+                          if (isActiveRow && models.requestGroup.isRequestGroupId(docId)) {
+                            toggleRequestGroups([docId], item.workspace);
+                          } else if (isActiveRow && item.kind === 'collectionChild' && item.hasChildren) {
+                            toggleRequest(docId, !item.collapsed);
+                          } else {
+                            tabNavigate(
+                              {
+                                organization: organizationId,
+                                project: item.project,
+                                workspace: item.workspace,
+                                item: item.doc,
+                              },
+                              { withTab: isPrimaryClickModifier(e), shouldNavigate: true, searchParams },
+                            );
+                          }
                         }
                       }}
-                      onRename={() => showRenameModal(item)}
-                      onDelete={() => showDeleteModal(item)}
-                    />
-                  )}
+                      className={`group rounded-xs outline-hidden select-none data-focus-visible:z-10 data-focus-visible:ring-2 data-focus-visible:ring-(--color-surprise) data-focus-visible:ring-inset ${isShortcutTarget ? 'z-10 ring-2 ring-(--color-surprise) ring-inset' : ''}`}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: `${virtualItem.size}px`,
+                        transform: `translateY(${virtualItem.start}px)`,
+                      }}
+                    >
+                      {item.kind === 'project' && (
+                        <ProjectNode
+                          item={item}
+                          onToggle={toggleProjectOrWorkspace}
+                          storageRules={storageRules}
+                          sortOrder={projectWorkspaceSortOrder[item.doc._id] || 'type-manual'}
+                          onSortOrderChange={newSortOrder =>
+                            setProjectWorkspaceSortOrder(prev => {
+                              const newProjectWorkspaceSortOrder = { ...prev, [item.doc._id]: newSortOrder };
+                              return newProjectWorkspaceSortOrder;
+                            })
+                          }
+                          onCollapseAll={getCollapseAllHandler(item)}
+                          onDelete={() => showDeleteModal(item)}
+                        />
+                      )}
 
-                  {item.kind === 'pinnedHeader' && <PinnedHeaderNode depthOffset={treeDepthOffset} />}
+                      {item.kind === 'workspace' && (
+                        <WorkspaceNode
+                          item={item}
+                          onToggle={toggleProjectOrWorkspace}
+                          sortOrder={collectionSortOrders[item.doc._id] || 'type-manual'}
+                          onSortOrderChange={newSortOder => {
+                            if (item.doc.scope === 'collection') {
+                              setCollectionSortOrders(prev => {
+                                const newCollectionSortOrders = { ...prev, [item.doc._id]: newSortOder };
+                                return newCollectionSortOrders;
+                              });
+                            }
+                          }}
+                          onRename={() => showRenameModal(item)}
+                          onCollapseAll={getCollapseAllHandler(item)}
+                          onDelete={() => showDeleteModal(item)}
+                        />
+                      )}
 
-                  {(item.kind === 'collectionChild' || item.kind === 'pinnedRequest') && (
-                    <RequestNode
-                      item={item}
-                      onToggleFolder={toggleRequestGroups}
-                      depthOffset={treeDepthOffset}
-                      onRename={() => showRenameModal(item)}
-                      onDelete={() => showDeleteModal(item)}
-                      apiSpec={collectionByWorkspaceIds.get(item.workspace._id)?.data.apiSpec}
-                    />
-                  )}
+                      {item.kind === 'pinnedHeader' && <PinnedHeaderNode depthOffset={treeDepthOffset} />}
 
-                  {item.kind === 'emptyProject' || item.kind === 'emptyCollection' || item.kind === 'emptyFolder' ? (
-                    <EmptyNode item={item} storageRules={storageRules} depthOffset={treeDepthOffset} />
-                  ) : null}
-                </GridListItem>
-              );
-            }}
-          </GridList>
-        </div>
-      </div>
-      {shortcutTargetItem && (
-        <SidebarShortcutActionsDropdown
-          target={shortcutTargetItem}
-          storageRules={storageRules}
-          isOpen={isShortcutCreateOpen}
-          onOpenChange={setIsShortcutCreateOpen}
-          triggerRef={shortcutCreateTriggerRef}
-          onWorkspaceCreated={(newWorkspaceId, newWorkspace) => {
-            const projectId =
-              shortcutTargetItem.kind === 'workspace' ? shortcutTargetItem.project._id : shortcutTargetItem.doc._id;
-            const targetWorkspaceId = shortcutTargetItem.kind === 'workspace' ? shortcutTargetItem.doc._id : null;
-            // Reorder the new workspace to be after the focus workspace or project
-            handleLocalWorkspaceReorder(projectId, projectId, newWorkspaceId, targetWorkspaceId, 'after');
-            if (newWorkspace) {
-              navigate(
-                `${href('/organization/:organizationId/project/:projectId/workspace/:workspaceId', {
-                  organizationId,
-                  projectId,
-                  workspaceId: newWorkspaceId,
-                })}/${models.workspace.scopeToActivity(newWorkspace.scope)}`,
-              );
-            }
-          }}
-        />
-      )}
+                      {(item.kind === 'collectionChild' || item.kind === 'pinnedRequest') && (
+                        <RequestNode
+                          item={item}
+                          onToggleFolder={toggleRequestGroups}
+                          onToggleRequest={toggleRequest}
+                          depthOffset={treeDepthOffset}
+                          onRename={() => showRenameModal(item)}
+                          onCollapseAll={getCollapseAllHandler(item)}
+                          onDelete={() => showDeleteModal(item)}
+                          apiSpec={collectionByWorkspaceIds.get(item.workspace._id)?.data.apiSpec}
+                        />
+                      )}
+
+                      {item.kind === 'example' && <ExampleNode item={item} depthOffset={treeDepthOffset} />}
+
+
+                      {item.kind === 'emptyProject' ||
+                      item.kind === 'emptyCollection' ||
+                      item.kind === 'emptyFolder' ? (
+                        <EmptyNode item={item} storageRules={storageRules} depthOffset={treeDepthOffset} />
+                      ) : null}
+                    </GridListItem>
+                  );
+                }}
+              </GridList>
+            </div>
+          </div>
+          {shortcutTargetItem && (
+            <SidebarShortcutActionsDropdown
+              target={shortcutTargetItem}
+              storageRules={storageRules}
+              isOpen={isShortcutCreateOpen}
+              onOpenChange={setIsShortcutCreateOpen}
+              triggerRef={shortcutCreateTriggerRef}
+              onWorkspaceCreated={(newWorkspaceId, newWorkspace) => {
+                const projectId =
+                  shortcutTargetItem.kind === 'workspace' ? shortcutTargetItem.project._id : shortcutTargetItem.doc._id;
+                const targetWorkspaceId = shortcutTargetItem.kind === 'workspace' ? shortcutTargetItem.doc._id : null;
+                // Reorder the new workspace to be after the focus workspace or project
+                handleLocalWorkspaceReorder(projectId, projectId, newWorkspaceId, targetWorkspaceId, 'after');
+                if (newWorkspace) {
+                  navigate(
+                    `${href('/organization/:organizationId/project/:projectId/workspace/:workspaceId', {
+                      organizationId,
+                      projectId,
+                      workspaceId: newWorkspaceId,
+                    })}/${models.workspace.scopeToActivity(newWorkspace.scope)}`,
+                  );
+                }
+              }}
+            />
+          )}
+      </>
+
       {showSidebarFocusOnboarding && focusedWorkspaceHeaderNode && (
         <SidebarFocusOnboarding triggerElement={focusedWorkspaceHeaderNode} onDismiss={dismissSidebarFocusOnboarding} />
       )}
