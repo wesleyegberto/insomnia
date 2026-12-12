@@ -217,6 +217,51 @@ export class WorkspaceFlow extends BaseFlow {
   }
 
   /**
+   * Makes `request`'s tab permanent so opening other requests doesn't replace it.
+   */
+  @step()
+  async keepTabOpen(request: HttpRequest): Promise<void> {
+    const { workspacePage } = this.pageManager;
+    const node = await workspacePage.findItemNode(request);
+    if (!node) throw new Error(`Failed to find "${request.name}" to keep its tab open`);
+    await workspacePage.keepTabOpen(node);
+  }
+
+  /**
+   * Presses Ctrl+Tab and returns the ids of the tabs in the recent tabs
+   * popup, most recently used first. Ctrl stays held until
+   * `confirmTabSwitcher()` or `cancelTabSwitcher()`.
+   */
+  @step()
+  async openTabSwitcher(): Promise<string[]> {
+    return this.pageManager.workspacePage.openTabSwitcher();
+  }
+
+  /**
+   * Releases Ctrl, switching to the highlighted tab of the recent tabs popup.
+   */
+  @step()
+  async confirmTabSwitcher(): Promise<void> {
+    await this.pageManager.workspacePage.confirmTabSwitcher();
+  }
+
+  /**
+   * Closes the recent tabs popup with Escape, keeping the active tab.
+   */
+  @step()
+  async cancelTabSwitcher(): Promise<void> {
+    await this.pageManager.workspacePage.cancelTabSwitcher();
+  }
+
+  async isTabSwitcherOpen(): Promise<boolean> {
+    return this.pageManager.workspacePage.isTabSwitcherOpen();
+  }
+
+  async getActiveTabId(): Promise<string | null> {
+    return this.pageManager.workspacePage.getActiveTabKey();
+  }
+
+  /**
    * Renames a Collection via its context menu's "Rename" action, then
    * re-fetches it as its full model under the new name.
    */

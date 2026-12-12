@@ -2,6 +2,7 @@ import { DropdownComponent } from "@package/components/dropdown.component";
 import { ModalComponent } from "@package/components/modal.component";
 import { SearchFieldComponent } from "@package/components/search-field.component";
 import { TabBarComponent } from "@package/components/tab-bar.component";
+import { TabSwitcherComponent } from "@package/components/tab-switcher.component";
 import { TreeComponent } from "@package/components/tree.component";
 import type { ContextMenuItem } from "@package/enums/context-menu-items";
 import { TreeNodeType } from "@package/enums/tree-node-types";
@@ -458,8 +459,47 @@ export class WorkspacePage extends BasePage {
     );
   }
 
+  /**
+   * Makes the tab of a request permanent (double-click), so opening other
+   * requests afterwards doesn't replace it.
+   */
+  async keepTabOpen(node: TreeNode): Promise<void> {
+    await this.tabBar.keepOpen(node._id);
+  }
+
+  async getActiveTabKey(): Promise<string | null> {
+    return this.tabBar.getSelectedKey();
+  }
+
+  /**
+   * Presses Ctrl+Tab (leaving Ctrl held) and returns the ids of the tabs
+   * listed in the recent tabs popup, most recently used first.
+   */
+  async openTabSwitcher(): Promise<string[]> {
+    await this.tabSwitcher.open();
+    return this.tabSwitcher.getItemKeys();
+  }
+
+  /** Releases Ctrl, switching to the highlighted tab, and waits for the popup to close. */
+  async confirmTabSwitcher(): Promise<void> {
+    await this.tabSwitcher.confirm();
+  }
+
+  /** Presses Escape and releases Ctrl, closing the popup without switching tabs. */
+  async cancelTabSwitcher(): Promise<void> {
+    await this.tabSwitcher.cancel();
+  }
+
+  async isTabSwitcherOpen(): Promise<boolean> {
+    return this.tabSwitcher.isOpen();
+  }
+
   private get tabBar(): TabBarComponent {
     return new TabBarComponent(this.page);
+  }
+
+  private get tabSwitcher(): TabSwitcherComponent {
+    return new TabSwitcherComponent(this.page);
   }
 
   private get treeNav(): TreeComponent {
