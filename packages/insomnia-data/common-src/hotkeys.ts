@@ -42,6 +42,7 @@ export const keyboardShortcutDescriptions: Record<KeyboardShortcut, string> = {
   tab_nextTab: 'Next Tab',
   tab_previousTab: 'Previous Tab',
   tab_reopenClosedTab: 'Reopen Closed Tab',
+  tab_switcher: 'Switch Between Recent Tabs',
   request_openInNewTab: 'Open Request in New Tab',
 };
 
@@ -183,15 +184,19 @@ const defaultRegistry: HotKeyRegistry = {
   },
   tab_nextTab: {
     macKeys: [{ alt: true, meta: true, keyCode: keyboardKeys.rightarrow.keyCode }],
-    winLinuxKeys: [{ ctrl: true, keyCode: keyboardKeys.tab.keyCode }],
+    winLinuxKeys: [{ ctrl: true, keyCode: keyboardKeys.pagedown.keyCode }],
   },
   tab_previousTab: {
     macKeys: [{ alt: true, meta: true, keyCode: keyboardKeys.leftarrow.keyCode }],
-    winLinuxKeys: [{ ctrl: true, shift: true, keyCode: keyboardKeys.tab.keyCode }],
+    winLinuxKeys: [{ ctrl: true, keyCode: keyboardKeys.pageup.keyCode }],
   },
   tab_reopenClosedTab: {
     macKeys: [{ shift: true, meta: true, keyCode: keyboardKeys.t.keyCode }],
     winLinuxKeys: [{ ctrl: true, shift: true, keyCode: keyboardKeys.t.keyCode }],
+  },
+  tab_switcher: {
+    macKeys: [{ ctrl: true, keyCode: keyboardKeys.tab.keyCode }],
+    winLinuxKeys: [{ ctrl: true, keyCode: keyboardKeys.tab.keyCode }],
   },
   request_openInNewTab: {
     macKeys: [{ meta: true, shift: true, keyCode: keyboardKeys.o.keyCode }],

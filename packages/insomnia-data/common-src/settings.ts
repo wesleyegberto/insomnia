@@ -63,6 +63,7 @@ export type KeyboardShortcut =
   | 'tab_nextTab'
   | 'tab_previousTab'
   | 'tab_reopenClosedTab'
+  | 'tab_switcher'
   | 'request_openInNewTab';
 
 /**

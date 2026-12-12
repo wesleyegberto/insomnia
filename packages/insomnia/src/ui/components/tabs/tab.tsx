@@ -17,7 +17,7 @@ export const enum TAB_CONTEXT_MENU_COMMAND {
   CLOSE_OTHERS = 'Close Other Tabs',
 }
 
-const REQUEST_METHOD_STYLE_MAP: Record<string, string> = {
+export const REQUEST_METHOD_STYLE_MAP: Record<string, string> = {
   GET: 'text-(--color-font-surprise) bg-[rgba(var(--color-surprise-rgb),0.5)]',
   POST: 'text-(--color-font-success) bg-[rgba(var(--color-success-rgb),0.5)]',
   GQL: 'text-(--color-font-success) bg-[rgba(var(--color-success-rgb),0.5)]',

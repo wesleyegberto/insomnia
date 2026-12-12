@@ -28,6 +28,7 @@ import { AddRequestToCollectionModal } from '../modals/add-request-to-collection
 import { formatMethodName, getRequestMethodShortHand } from '../tags/method-tag';
 import { getRequestDeleteFallbackUrl, isRequestLikeDocType } from './request-delete-fallback';
 import { InsomniaTab, TAB_CONTEXT_MENU_COMMAND } from './tab';
+import { TabSwitcher } from './tab-switcher';
 
 const { isRequest } = models.request;
 const { isRequestGroup } = models.requestGroup;
@@ -444,6 +445,7 @@ export const OrganizationTabList = ({ showActiveStatus = true, currentPage = '' 
         </MenuTrigger>
       </div>
       {showAddRequestModal && <AddRequestToCollectionModal onHide={() => setShowAddRequestModal(false)} />}
+      <TabSwitcher />
     </div>
   );
 };

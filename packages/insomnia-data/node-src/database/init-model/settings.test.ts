@@ -185,3 +185,46 @@ describe('migratePluginSandboxFlag()', () => {
     expect(legacyField(result)).toBeUndefined();
   });
 });
+
+describe('migrateTabSwitcherHotKey()', () => {
+  const legacyTabHotKeys = {
+    tab_nextTab: {
+      macKeys: [{ alt: true, meta: true, keyCode: keyboardKeys.rightarrow.keyCode }],
+      winLinuxKeys: [{ ctrl: true, keyCode: keyboardKeys.tab.keyCode }],
+    },
+    tab_previousTab: {
+      macKeys: [{ alt: true, meta: true, keyCode: keyboardKeys.leftarrow.keyCode }],
+      winLinuxKeys: [{ ctrl: true, shift: true, keyCode: keyboardKeys.tab.keyCode }],
+    },
+  };
+
+  it('moves the legacy Ctrl+Tab bindings to Ctrl+PageDown / Ctrl+PageUp', () => {
+    const result = migrate(makeSettings(legacyTabHotKeys));
+
+    expect(result.hotKeyRegistry.tab_nextTab.winLinuxKeys).toEqual([
+      { ctrl: true, keyCode: keyboardKeys.pagedown.keyCode },
+    ]);
+    expect(result.hotKeyRegistry.tab_previousTab.winLinuxKeys).toEqual([
+      { ctrl: true, keyCode: keyboardKeys.pageup.keyCode },
+    ]);
+  });
+
+  it('keeps customized next/previous tab bindings', () => {
+    const custom = {
+      tab_nextTab: {
+        macKeys: legacyTabHotKeys.tab_nextTab.macKeys,
+        winLinuxKeys: [{ ctrl: true, alt: true, keyCode: keyboardKeys.rightarrow.keyCode }],
+      },
+    };
+    const result = migrate(makeSettings(custom));
+
+    expect(result.hotKeyRegistry.tab_nextTab.winLinuxKeys).toEqual(custom.tab_nextTab.winLinuxKeys);
+  });
+
+  it('adds the tab_switcher default for users that do not have it yet', () => {
+    const { tab_switcher: _, ...registryWithoutSwitcher } = newDefaultRegistry();
+    const result = migrate({ hotKeyRegistry: registryWithoutSwitcher } as Settings);
+
+    expect(result.hotKeyRegistry.tab_switcher.winLinuxKeys).toEqual([{ ctrl: true, keyCode: keyboardKeys.tab.keyCode }]);
+  });
+});

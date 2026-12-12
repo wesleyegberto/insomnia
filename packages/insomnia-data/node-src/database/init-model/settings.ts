@@ -1,11 +1,12 @@
 import type { Settings } from 'insomnia-data';
 import type { KeyboardShortcut } from 'insomnia-data/common';
-import { areSameKeyCombinations, newDefaultRegistry } from 'insomnia-data/common';
+import { areSameKeyCombinations, keyboardKeys, newDefaultRegistry } from 'insomnia-data/common';
 
 export function migrate(doc: Settings) {
   try {
     doc = migrateEnsureHotKeys(doc);
     doc = migrateCreateHTTPHotKey(doc);
+    doc = migrateTabSwitcherHotKey(doc);
     doc = migratePluginSandboxFlag(doc);
     return doc;
   } catch (e) {
@@ -47,6 +48,41 @@ function migrateEnsureHotKeys(settings: Settings): Settings {
   );
 
   settings.hotKeyRegistry = { ...defaultHotKeyRegistry, ...hotKeyRegistry };
+  return settings;
+}
+
+/**
+ * `Ctrl+Tab` / `Ctrl+Shift+Tab` used to be the default Windows/Linux bindings for next/previous tab,
+ * but they are now used by the recent tabs switcher (`tab_switcher`).
+ * Only bindings still equal to the old defaults are moved to `Ctrl+PageDown` / `Ctrl+PageUp`;
+ * customized bindings are left untouched.
+ */
+function migrateTabSwitcherHotKey(settings: Settings): Settings {
+  const replaceLegacyBinding = (
+    shortcut: 'tab_nextTab' | 'tab_previousTab',
+    legacy: { ctrl: boolean; shift?: boolean; keyCode: number },
+    replacement: { ctrl: boolean; keyCode: number },
+  ) => {
+    const hotKey = settings.hotKeyRegistry?.[shortcut];
+    if (!hotKey) {
+      return;
+    }
+    hotKey.winLinuxKeys = hotKey.winLinuxKeys.map(comb =>
+      areSameKeyCombinations(comb, legacy) ? replacement : comb,
+    );
+  };
+
+  replaceLegacyBinding(
+    'tab_nextTab',
+    { ctrl: true, keyCode: keyboardKeys.tab.keyCode },
+    { ctrl: true, keyCode: keyboardKeys.pagedown.keyCode },
+  );
+  replaceLegacyBinding(
+    'tab_previousTab',
+    { ctrl: true, shift: true, keyCode: keyboardKeys.tab.keyCode },
+    { ctrl: true, keyCode: keyboardKeys.pageup.keyCode },
+  );
+
   return settings;
 }
 
