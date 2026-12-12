@@ -6,7 +6,6 @@ import {
   getAIServiceURL,
   getApiBaseURL,
   getAppWebsiteBaseURL,
-  getGitHubRestApiUrl,
   getMockServiceURL,
 } from '~/common/constants';
 
@@ -26,15 +25,6 @@ function insomniaIntegrationHosts() {
     getAIServiceURL(),
     getUpdatesBaseURL,
     'https://static.insomnia.rest',
-
-    // GitHub REST API — OAuth/repo listing (main/sync/git/providers/github.ts). This is the app
-    // talking to GitHub on the user's behalf, so it's safe to bypass unconditionally.
-    //
-    // Actual git remote traffic (github.com, self-hosted GitLab, GitHub Enterprise, etc.) is
-    // NOT listed here — it's handled directly in sync/git/http-client.ts, which treats all
-    // git-sync traffic uniformly under `proxyScope` via its own dedicated direct session,
-    // scoped to just those requests rather than this session-wide bypass list.
-    getGitHubRestApiUrl(),
 
   ];
   return urls.flatMap(url => {

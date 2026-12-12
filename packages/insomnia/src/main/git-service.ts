@@ -35,11 +35,7 @@ import YAML, { parse } from 'yaml';
 
 import { invariant } from '~/common/utils/invariant';
 import { GitVCSOperationErrors } from '~/sync/git/git-vcs-operation-errors';
-import {
-  initializeGitRemoteProviders,
-  type ProviderEmail,
-  type ProviderRepository,
-} from '~/sync/git/providers';
+import { initializeGitRemoteProviders } from '~/sync/git/providers';
 import { gitRemoteProviderRegistry } from '~/sync/git/providers/registry';
 import type { FileIssue, WorkspaceFileIssue } from '~/sync/git/repo-file-watcher';
 
@@ -77,6 +73,7 @@ import { projectRoutableFSClient } from '../sync/git/project-routable-fs-client'
 import { RepoFileWatcherRegistry, type WatcherNotifier } from '../sync/git/repo-file-watcher';
 import { routableFSClient } from '../sync/git/routable-fs-client';
 import { shallowClone } from '../sync/git/shallow-clone';
+import { getLegacyGitCredentials, migrateLegacyGitCredentialsToNative } from './git/migrations';
 import { ipcMainHandle } from './ipc/electron';
 import { writeFileWithinDir } from './safe-fs-write';
 
@@ -698,6 +695,9 @@ async function getGitFSClient({
   return { ...routableFS, ...collectBlockedWrites };
 }
 
+const LEGACY_GIT_CREDENTIAL_ERROR =
+  'This repository uses an old Git credential that is no longer supported. Open Preferences > Credentials and choose "Migrate to System Git Credentials".';
+
 /**
  * Validate that the stored Git credential is currently accepted by the remote.
  *
@@ -725,11 +725,11 @@ async function validateGitCredentials({
   const credentials = await services.gitCredentials.getById(credentialsId);
   if (!credentials) return;
 
-  if (!models.gitCredentials.isGitCredentialsV2(credentials)) {
-    // V1 (legacy) credentials may have provider 'githubapp', which is no longer
-    // registered. Falling back to fetchRemoteBranches would silently "pass" on
-    // public repos even when the token has been revoked, so we bail with a clear error.
-    throw new Error('Legacy git credentials are no longer supported. Please re-authenticate.');
+  if (credentials.provider !== 'native') {
+    // Legacy credentials (GitHub/GitLab OAuth, access token, V1) are no longer registered.
+    // Falling back to fetchRemoteBranches would silently "pass" on public repos even when
+    // the token is dead, so we bail with a clear error pointing to the migration.
+    throw new Error(LEGACY_GIT_CREDENTIAL_ERROR);
   }
 
   const provider = gitRemoteProviderRegistry.get(credentials.provider);
@@ -774,8 +774,8 @@ export async function validateGitCredentialById({
     if (!credentials) {
       return { errors: ['Credential not found.'] };
     }
-    if (!models.gitCredentials.isGitCredentialsV2(credentials)) {
-      return { errors: ['Legacy git credentials are no longer supported. Please re-authenticate.'] };
+    if (credentials.provider !== 'native') {
+      return { errors: [LEGACY_GIT_CREDENTIAL_ERROR] };
     }
     const provider = gitRemoteProviderRegistry.get(credentials.provider);
     if (provider?.validateCredentials) {
@@ -3627,130 +3627,23 @@ const getRepositoryDirectoryTree = async ({
   };
 };
 
+async function getLegacyGitCredentialsInfo() {
+  return getLegacyGitCredentials();
+}
+
+async function migrateLegacyGitCredentials() {
+  return migrateLegacyGitCredentialsToNative();
+}
+
 async function listGitProviders() {
   const providers = gitRemoteProviderRegistry.listProviderOptions();
 
   return providers;
 }
 
-async function initSignInToGitProvider({
-  provider,
-  credentialId,
-}: {
-  provider: GitRemoteProviderType;
-  credentialId?: string;
-}) {
-  const gitProvider = gitRemoteProviderRegistry.get(provider);
 
-  invariant(gitProvider, `Git provider ${provider} not found`);
 
-  invariant(gitProvider.initiateOAuth, `Git provider ${provider} does not support OAuth`);
 
-  try {
-    await gitProvider.initiateOAuth(credentialId);
-
-    return {};
-  } catch (error) {
-    console.error(`Failed to initiate the ${provider} OAuth flow:`, error);
-    return { errors: [`Failed to initiate the ${provider} OAuth flow. ${getErrorMessage(error)}`] };
-  }
-}
-
-async function completeSignInToGitProvider({
-  provider,
-  code,
-  state,
-}: {
-  provider: GitRemoteProviderType;
-  code: string;
-  state: string;
-}) {
-  const gitProvider = gitRemoteProviderRegistry.get(provider);
-
-  invariant(gitProvider, `Git provider ${provider} not found`);
-  invariant(gitProvider.completeOAuth, `Git provider ${provider} does not support OAuth`);
-
-  try {
-    const result = await gitProvider.completeOAuth(code, state);
-
-    if (!result.success) {
-      return { errors: [result.error || `Failed to complete the ${provider} OAuth flow`] };
-    }
-
-    return {};
-  } catch (error) {
-    console.error('Failed to complete OAuth flow:', provider, error);
-    return { errors: [`Failed to complete the ${provider} OAuth flow. ${getErrorMessage(error)}`] };
-  }
-}
-
-async function getGitProviderRepositories({
-  credentialsId,
-  refresh,
-}: {
-  credentialsId: string;
-  refresh?: boolean;
-}): Promise<{
-  repos: ProviderRepository[];
-  errors: string[];
-}> {
-  try {
-    const credentials = await services.gitCredentials.getById(credentialsId);
-    invariant(credentials, 'Git credentials not found');
-    invariant(models.gitCredentials.isGitCredentialsV2(credentials), 'Invalid Git credentials');
-
-    // Use the appropriate provider for fetching repositories
-    const provider = gitRemoteProviderRegistry.get(credentials.provider);
-    if (!provider?.supportsFetchRepos || !provider.fetchRepositories) {
-      return {
-        errors: [`${credentials.provider} provider not available.`],
-        repos: [],
-      };
-    }
-
-    const providerRepos = await provider.fetchRepositories(credentials, refresh);
-
-    return { repos: providerRepos, errors: [] };
-  } catch (error) {
-    const errorMessage = `Failed to fetch repositories from Git provider. ${getErrorMessage(error)}`;
-    return { repos: [], errors: [errorMessage] };
-  }
-}
-
-async function getGitProviderEmails({ credentialsId }: { credentialsId: string }): Promise<{
-  emails: ProviderEmail[];
-  errors: string[];
-}> {
-  try {
-    const credentials = await services.gitCredentials.getById(credentialsId);
-    invariant(credentials, 'Git credentials not found');
-    invariant(models.gitCredentials.isGitCredentialsV2(credentials), 'Invalid Git credentials');
-
-    const provider = gitRemoteProviderRegistry.get(credentials.provider);
-    if (!provider?.supportsFetchEmails || !provider.fetchUserEmails) {
-      return {
-        errors: [`${credentials.provider} provider does not support fetching emails.`],
-        emails: [],
-      };
-    }
-
-    const emails = await provider.fetchUserEmails(credentials);
-
-    if (credentials.provider !== 'native' && credentials.credentials) {
-      await services.gitCredentials.update(credentials, {
-        credentials: {
-          ...credentials.credentials,
-          emails,
-        },
-      } as any);
-    }
-
-    return { emails, errors: [] };
-  } catch (error) {
-    const errorMessage = `Failed to fetch emails from Git provider. ${getErrorMessage(error)}`;
-    return { emails: [], errors: [errorMessage] };
-  }
-}
 
 export const getGitLabOauthApiURL = () => INSOMNIA_GITLAB_API_URL || 'https://gitlab.com';
 
@@ -4041,13 +3934,11 @@ export interface GitServiceAPI {
   getProjectGitFileIssues: typeof getProjectGitFileIssues;
   getProjectRulesetImportIssue: typeof getProjectRulesetImportIssue;
 
-  initSignInToGitProvider: typeof initSignInToGitProvider;
-  completeSignInToGitProvider: typeof completeSignInToGitProvider;
   getCurrentBranchByRepositoryId: typeof getCurrentBranchByRepositoryId;
 
-  getGitProviderRepositories: typeof getGitProviderRepositories;
-  getGitProviderEmails: typeof getGitProviderEmails;
   listGitProviders: typeof listGitProviders;
+  getLegacyGitCredentialsInfo: typeof getLegacyGitCredentialsInfo;
+  migrateLegacyGitCredentials: typeof migrateLegacyGitCredentials;
   getBranchRemoteInfo: typeof getBranchRemoteInfo;
   runAllGitRepoMigrations: typeof runAllGitRepoMigrations;
 }
@@ -4160,20 +4051,10 @@ export const registerGitServiceAPI = () => {
     (_, options: Parameters<typeof migrateLegacyInsomniaFolderToFile>[0]) => migrateLegacyInsomniaFolderToFile(options),
   );
 
-  ipcMainHandle('git.initSignInToGitProvider', (_, options: Parameters<typeof initSignInToGitProvider>[0]) =>
-    initSignInToGitProvider(options),
-  );
-  ipcMainHandle('git.completeSignInToGitProvider', (_, options: Parameters<typeof completeSignInToGitProvider>[0]) =>
-    completeSignInToGitProvider(options),
-  );
 
   ipcMainHandle('git.listGitProviders', () => listGitProviders());
-  ipcMainHandle('git.getGitProviderRepositories', (_, options: Parameters<typeof getGitProviderRepositories>[0]) =>
-    getGitProviderRepositories(options),
-  );
-  ipcMainHandle('git.getGitProviderEmails', (_, options: Parameters<typeof getGitProviderEmails>[0]) =>
-    getGitProviderEmails(options),
-  );
+  ipcMainHandle('git.getLegacyGitCredentialsInfo', () => getLegacyGitCredentialsInfo());
+  ipcMainHandle('git.migrateLegacyGitCredentials', () => migrateLegacyGitCredentials());
   ipcMainHandle(
     'git.getCurrentBranchByRepositoryId',
     (_, options: Parameters<typeof getCurrentBranchByRepositoryId>[0]) => getCurrentBranchByRepositoryId(options),

@@ -12,12 +12,14 @@ This repository is a fork of Insomnia that runs **fully offline and without tele
 - Telemetry: analytics, Sentry and Customer.io.
 - The Kong Konnect integration.
 - The `insomnia-api` cloud client.
+- Git Sync login through GitHub/GitLab OAuth, stored access tokens and the Insomnia-hosted OAuth pages. Git Sync authenticates only through the **native** provider (credentials of the system git: credential manager, SSH agent, `.gitconfig`); the app stores no Git token. Legacy credentials are listed in Preferences > Credentials with a migration to the native credential (`src/main/git/migrations.ts`).
 
 ## Rules for any change
 
 - **Never add outbound calls to Insomnia/Kong or third-party services on the app's own behalf**: no analytics, crash reporting, feature flags, update/version checks, remote config, or account/plan lookups. Network traffic must come only from requests the user explicitly sends.
 - **Never send collection data, request/response content, environment values or secrets anywhere** (logs, error reports, telemetry events, cloud APIs). Keep them in the local NeDB store; Git sync to a remote the user configured is the only sharing path.
 - Do not re-introduce a login wall, account/organization sync, or code that assumes an authenticated Insomnia account.
+- Do not re-add Git providers other than `native` (no GitHub/GitLab API or OAuth, no token storage for Git).
 - Do not re-add removed packages or integrations. `packages/insomnia-analytics` and `packages/insomnia-api` are leftovers from upstream that this fork has emptied or dropped; if they exist after a merge, they should not be wired back in.
 - Don't upload sourcemaps or build artifacts to external services (Sentry etc.) in CI or release workflows.
 - Prefer failing closed: if a feature needs the network to a service the fork doesn't control, remove or disable it instead of degrading silently.

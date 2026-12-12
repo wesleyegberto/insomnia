@@ -1,5 +1,4 @@
-import type { GitCredentials, ProviderEmail } from 'insomnia-data';
-import { models } from 'insomnia-data';
+import type { GitCredentials } from 'insomnia-data';
 import { type FC, Fragment, useEffect, useState } from 'react';
 import {
   Button,
@@ -14,7 +13,6 @@ import {
 } from 'react-aria-components';
 
 import { Icon } from '~/basic-components/icon';
-import { useAllConnectedReposLoaderFetcher } from '~/routes/git.all-connected-repos';
 import type { useGitProjectInitCloneActionFetcher } from '~/routes/git.init-clone';
 import { useGitValidateCredentialFetcher } from '~/routes/git.validate-credential';
 import type { GitProviderOption } from '~/sync/git/providers/types';
@@ -22,10 +20,9 @@ import { ensureGitRepoUrlSuffix } from '~/sync/git/url-utils';
 import { Checkbox } from '~/ui/components/base/checkbox';
 import { Input } from '~/ui/components/base/input';
 import { MiddleTruncate } from '~/ui/components/base/middle-truncate';
-import { GitOauthAuthBanner } from '~/ui/components/git/git-oauth-auth-banner';
+import { GitAuthErrorBanner, isGitRepoLoadAuthHttp40Error } from '~/ui/components/git/git-auth-error-banner';
 import { GitCredentialSetup } from '~/ui/components/git-credentials/credential-setup';
 import { GitRemoteBranchSelect } from '~/ui/components/git-credentials/git-remote-branch-select';
-import { GitRepositorySelect } from '~/ui/components/git-credentials/git-repository-select';
 import { showSettingsModal } from '~/ui/components/modals/settings-modal';
 import { selectFileOrFolder } from '~/ui/utils/select-file-or-folder';
 
@@ -39,7 +36,6 @@ import {
   setLastCloneParentDir,
 } from './utils';
 
-const { isGitCredentialsV2, isOAuthCredential } = models.gitCredentials;
 
 const validateRepoUrl = (value: string): string | null => {
   try {
@@ -51,13 +47,6 @@ const validateRepoUrl = (value: string): string | null => {
   } catch {
     return 'Enter a valid URL to a remote git repo';
   }
-};
-
-const getCredentialEmails = (credential: GitCredentials | undefined) => {
-  if (credential && isGitCredentialsV2(credential) && isOAuthCredential(credential)) {
-    return credential.credentials?.emails || [];
-  }
-  return [];
 };
 
 interface Props {
@@ -83,15 +72,6 @@ export const GitRepoForm: FC<Props> = ({
   formId,
   onCredentialValidationChange,
 }) => {
-  const allConnectedReposLoaderFetcher = useAllConnectedReposLoaderFetcher();
-  const allConnectedReposLoaderFetcherLoad = allConnectedReposLoaderFetcher.load;
-
-  useEffect(() => {
-    allConnectedReposLoaderFetcherLoad();
-  }, [allConnectedReposLoaderFetcherLoad]);
-
-  const allConnectedRepoURIInfoMap = allConnectedReposLoaderFetcher.data;
-
   const [isCredentialSelectOpen, setIsCredentialSelectOpen] = useState(false);
   const validateCredentialFetcher = useGitValidateCredentialFetcher();
 
@@ -99,10 +79,6 @@ export const GitRepoForm: FC<Props> = ({
   const selectedCredential = credentials.find(c => c._id === selectedCredentialsId);
   const selectedProvider = providers.find(p => p.type === selectedCredential?.provider);
   const needToSetupCredentials = credentials.length === 0;
-
-  const availableEmails = getCredentialEmails(selectedCredential);
-  const showEmailSelector = availableEmails.length > 1;
-  const [isEmailSelectOpen, setIsEmailSelectOpen] = useState(false);
 
   const isCredentialInvalid =
     (validateCredentialFetcher.state !== 'idle' && !validateCredentialFetcher.data) ||
@@ -237,104 +213,26 @@ export const GitRepoForm: FC<Props> = ({
               <span>Validating credential...</span>
             </div>
           )}
-          {selectedProvider && (
-            <GitOauthAuthBanner
-              selectedCredential={selectedCredential}
-              provider={selectedProvider}
-              repoLoadErrors={
-                validateCredentialFetcher.state === 'idle' &&
-                validateCredentialFetcher.data &&
-                'errors' in validateCredentialFetcher.data
-                  ? validateCredentialFetcher.data.errors
-                  : undefined
-              }
-            />
-          )}
-          {showEmailSelector && !isCredentialInvalid && (
-            <Select
-              onOpenChange={setIsEmailSelectOpen}
-              isOpen={isEmailSelectOpen}
-              aria-label="Author Email"
-              selectedKey={projectData.selectedAuthorEmail || selectedCredential?.author?.email}
-              onSelectionChange={email => {
-                setProjectData(prev => ({
-                  ...prev,
-                  selectedAuthorEmail: email,
-                }));
-              }}
-            >
-              <Label className="mb-1 pt-0 text-sm">Author Email</Label>
-              <Button className="flex h-(--line-height-xs) w-full flex-1 items-center justify-between gap-2 rounded-xs border border-solid border-(--hl-sm) bg-(--color-bg) px-2 text-(--color-font) ring-1 ring-transparent transition-colors placeholder:italic hover:bg-(--hl-xs) focus:ring-1 focus:ring-(--hl-md) focus:outline-hidden focus:ring-inset aria-pressed:bg-(--hl-sm)">
-                <SelectValue<ProviderEmail> className="flex items-center justify-center gap-2 truncate">
-                  {({ selectedItem }) => {
-                    if (selectedItem) {
-                      return (
-                        <Fragment>
-                          <span>{selectedItem.email}</span>
-                          {selectedItem.primary && <span className="text-xs text-(--hl-lg)">(primary)</span>}
-                        </Fragment>
-                      );
-                    }
-                    return projectData.selectedAuthorEmail || selectedCredential?.author?.email || 'Select an email';
-                  }}
-                </SelectValue>
-                <Icon icon="caret-down" />
-              </Button>
-              <Popover className="isolate flex w-(--trigger-width) min-w-max flex-col overflow-hidden rounded-md border border-solid border-(--hl-sm) bg-(--color-bg) text-sm shadow-lg select-none">
-                <ListBox items={availableEmails} className="min-w-max overflow-y-auto py-2 focus:outline-hidden">
-                  {item => (
-                    <ListBoxItem
-                      id={item.email}
-                      key={item.email}
-                      className="flex h-(--line-height-xs) w-full items-center gap-2 bg-transparent px-(--padding-md) whitespace-nowrap text-(--color-font) transition-colors hover:bg-(--hl-sm) focus:bg-(--hl-xs) focus:outline-hidden disabled:cursor-not-allowed aria-selected:font-bold"
-                      aria-label={item.email}
-                      textValue={item.email}
-                      value={item}
-                    >
-                      {({ isSelected }) => (
-                        <Fragment>
-                          <span>{item.email}</span>
-                          {item.primary && <span className="text-xs text-(--hl-lg)">(primary)</span>}
-                          {isSelected && <Icon icon="check" className="justify-self-end text-(--color-success)" />}
-                        </Fragment>
-                      )}
-                    </ListBoxItem>
-                  )}
-                </ListBox>
-              </Popover>
-            </Select>
-          )}
+          {validateCredentialFetcher.state === 'idle' &&
+            validateCredentialFetcher.data &&
+            'errors' in validateCredentialFetcher.data &&
+            isGitRepoLoadAuthHttp40Error(validateCredentialFetcher.data.errors) && <GitAuthErrorBanner />}
           {selectedProvider && (
             <div className={isCredentialInvalid ? 'hidden' : ''}>
-              {selectedProvider.supportsFetchRepos ? (
-                <GitRepositorySelect
-                  allConnectedRepoURIInfoMap={allConnectedRepoURIInfoMap}
-                  uri={projectData.uri || ''}
-                  onSelect={(uri: string) =>
-                    setProjectData(prev => ({
-                      ...prev,
-                      uri,
-                    }))
-                  }
-                  credentialsId={selectedCredentialsId}
-                  providerType={selectedProvider.type}
-                />
-              ) : (
-                <Input
-                  label="Repository URL"
-                  key={selectedCredentialsId}
-                  defaultValue={projectData.uri}
-                  name="uri"
-                  type="url"
-                  isRequired
-                  placeholder="e.g. https://github.com/organization/repo-name.git"
-                  validate={validateRepoUrl}
-                  errorMessage="Enter a valid URL to a remote git repo"
-                  onChange={v => {
-                    setProjectData(prev => ({ ...prev, uri: ensureGitRepoUrlSuffix(v) }));
-                  }}
-                />
-              )}
+              <Input
+                label="Repository URL"
+                key={selectedCredentialsId}
+                defaultValue={projectData.uri}
+                name="uri"
+                type="url"
+                isRequired
+                placeholder="e.g. https://github.com/organization/repo-name.git"
+                validate={validateRepoUrl}
+                errorMessage="Enter a valid URL to a remote git repo"
+                onChange={v => {
+                  setProjectData(prev => ({ ...prev, uri: ensureGitRepoUrlSuffix(v) }));
+                }}
+              />
             </div>
           )}
 

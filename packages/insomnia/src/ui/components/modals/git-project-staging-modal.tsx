@@ -1,4 +1,4 @@
-import type { GitCredentials, GitRepository } from 'insomnia-data';
+import type { GitRepository } from 'insomnia-data';
 import { platform } from 'insomnia-data/common';
 import React, {
   type FC,
@@ -48,17 +48,11 @@ import { useGitProjectPushActionFetcher } from '~/routes/git.push';
 import { useGitProjectStageActionFetcher } from '~/routes/git.stage';
 import { useGitProjectUnstageActionFetcher } from '~/routes/git.unstage';
 import { useGitCredentialsLoaderFetcher } from '~/routes/git-credentials';
-import {
-  GIT_PROVIDER_COMPLETE_SIGN_IN_FETCHER_KEY,
-  useGitProviderCompleteSignInFetcher,
-} from '~/routes/git-credentials.complete-sign-in';
 import type { GitFileType } from '~/sync/git/git-vcs';
 import { GitVCSOperationErrors } from '~/sync/git/git-vcs-operation-errors';
-import type { GitProviderOption } from '~/sync/git/providers/types';
 import { Badge } from '~/ui/components/base/badge';
+import { GitAuthErrorBanner, isGitRepoLoadAuthHttp40Error } from '~/ui/components/git/git-auth-error-banner';
 import { GitChangeAnalysis } from '~/ui/components/git/git-change-analysis';
-import { GitOauthAuthBanner } from '~/ui/components/git/git-oauth-auth-banner';
-import { isGitRepoLoadAuthHttp40Error } from '~/ui/components/git/git-oauth-auth-utils';
 import { ConfirmUnknownFieldsCommitModal } from '~/ui/components/modals/confirm-unknown-fields-commit-modal';
 import { showSettingsModal } from '~/ui/components/modals/settings-modal';
 import { SvgIcon } from '~/ui/components/svg-icon';
@@ -132,14 +126,6 @@ function getModificationClassName(type: GitFileType) {
 // re-authentication instead of a dead-end "Retry push" button.
 function isPushAuthError(errors: string[]): boolean {
   return isGitRepoLoadAuthHttp40Error(errors) || errors.includes(GitVCSOperationErrors.AuthenticationRequiredError);
-}
-
-// GitOauthAuthBanner only renders for errors matching isGitRepoLoadAuthHttp40Error
-// (it does its own internal gating) — translate the normalized constant into an
-// equivalent it recognizes, so the banner actually shows instead of silently
-// rendering nothing.
-function toOAuthBannerErrors(errors: string[]): string[] {
-  return isGitRepoLoadAuthHttp40Error(errors) ? errors : ['HTTP Error: 401 Unauthorized, Authentication required'];
 }
 
 // Shown when a commit succeeded locally but the push that followed it failed
@@ -268,9 +254,6 @@ interface GeneratedCommitsFormProps {
   setShowConfirmDiscardAndPullModal: (show: boolean) => void;
   onCommitSuccess: (options: { push: boolean }) => void;
   diffChanges: (params: { path: string; staged: boolean }) => void;
-  gitRepository?: GitRepository | null;
-  selectedCredential?: GitCredentials | null;
-  selectedProvider?: GitProviderOption | null;
   isNonOriginBranch?: boolean;
 }
 
@@ -434,9 +417,6 @@ const GeneratedCommitsForm: FC<GeneratedCommitsFormProps> = ({
   setShowConfirmDiscardAndPullModal,
   onCommitSuccess,
   diffChanges,
-  gitRepository,
-  selectedCredential,
-  selectedProvider,
   isNonOriginBranch,
 }) => {
   const commitsFetcher = useGitProjectCommitsActionFetcher();
@@ -448,26 +428,6 @@ const GeneratedCommitsForm: FC<GeneratedCommitsFormProps> = ({
   // Set when the commits succeeded but the push that followed them failed —
   // the commits are safe locally, so we offer a retry rather than a plain error.
   const [pushFailedError, setPushFailedError] = useState<string | null>(null);
-  const completeSignInFetcher = useGitProviderCompleteSignInFetcher({ key: GIT_PROVIDER_COMPLETE_SIGN_IN_FETCHER_KEY });
-  const prevCompleteSignInStateRef = useRef(completeSignInFetcher.state);
-  useEffect(() => {
-    const prevState = prevCompleteSignInStateRef.current;
-    prevCompleteSignInStateRef.current = completeSignInFetcher.state;
-    const hasError =
-      completeSignInFetcher.data &&
-      typeof completeSignInFetcher.data === 'object' &&
-      'errors' in completeSignInFetcher.data &&
-      Array.isArray((completeSignInFetcher.data as { errors: unknown }).errors) &&
-      (completeSignInFetcher.data as { errors: string[] }).errors.length > 0;
-    if (
-      (prevState === 'submitting' || prevState === 'loading') &&
-      completeSignInFetcher.state === 'idle' &&
-      completeSignInFetcher.data &&
-      !hasError
-    ) {
-      setOperationError(null);
-    }
-  }, [completeSignInFetcher.state, completeSignInFetcher.data]);
   const isCommitting = commitsFetcher.state !== 'idle';
   const canCommitAndPull = changes.staged.length > 0 && changes.unstaged.length === 0;
 
@@ -747,31 +707,8 @@ const GeneratedCommitsForm: FC<GeneratedCommitsFormProps> = ({
           onRetry={retryPush}
           projectId={projectId}
         />
-      ) : operationError && selectedProvider && isPushAuthError([operationError]) ? (
-        <GitOauthAuthBanner
-          selectedCredential={selectedCredential}
-          gitRepository={gitRepository}
-          repoLoadErrors={toOAuthBannerErrors([operationError])}
-          provider={selectedProvider}
-        />
-      ) : operationError && selectedCredential?.provider === 'custom' ? (
-        <Banner
-          type="warning"
-          className="bg-[rgba(var(--color-danger-rgb),0.5)] p-2 text-(--color-font-danger)"
-          message={
-            <span>
-              Remote connection is unavailable. Ensure your{' '}
-              <Button
-                type="button"
-                className="inline cursor-pointer border-0 bg-transparent p-0 text-(--color-surprise) underline"
-                onPress={() => showSettingsModal({ tab: 'credentials' })}
-              >
-                PAT Credential
-              </Button>{' '}
-              is valid, then try again.
-            </span>
-          }
-        />
+      ) : operationError && isPushAuthError([operationError]) ? (
+        <GitAuthErrorBanner />
       ) : operationError ? (
         <p className="rounded-xs bg-(--color-danger)/20 p-2 text-sm text-(--color-font-danger)">
           <Icon icon="exclamation-triangle" /> {operationError}
@@ -803,8 +740,6 @@ interface ManualCommitFormProps {
   stageChanges: (paths: string[]) => void;
   unstageChanges: (paths: string[]) => void;
   gitRepository?: GitRepository | null;
-  selectedCredential?: GitCredentials | null;
-  selectedProvider?: GitProviderOption | null;
   isNonOriginBranch?: boolean;
 }
 
@@ -820,8 +755,6 @@ const ManualCommitForm: FC<ManualCommitFormProps> = ({
   stageChanges,
   unstageChanges,
   gitRepository,
-  selectedCredential,
-  selectedProvider,
   isNonOriginBranch,
 }) => {
   const commitFetcher = useGitProjectCommitActionFetcher();
@@ -849,26 +782,6 @@ const ManualCommitForm: FC<ManualCommitFormProps> = ({
   const [copied, setCopied] = useState(false);
 
   const repoPath = gitRepository?._id ? resolveGitRepoBaseDir(gitRepository) : '';
-  const completeSignInFetcher = useGitProviderCompleteSignInFetcher({ key: GIT_PROVIDER_COMPLETE_SIGN_IN_FETCHER_KEY });
-  const prevCompleteSignInStateRef = useRef(completeSignInFetcher.state);
-  useEffect(() => {
-    const prevState = prevCompleteSignInStateRef.current;
-    prevCompleteSignInStateRef.current = completeSignInFetcher.state;
-    const hasError =
-      completeSignInFetcher.data &&
-      typeof completeSignInFetcher.data === 'object' &&
-      'errors' in completeSignInFetcher.data &&
-      Array.isArray((completeSignInFetcher.data as { errors: unknown }).errors) &&
-      (completeSignInFetcher.data as { errors: string[] }).errors.length > 0;
-    if (
-      (prevState === 'submitting' || prevState === 'loading') &&
-      completeSignInFetcher.state === 'idle' &&
-      completeSignInFetcher.data &&
-      !hasError
-    ) {
-      setOperationError(null);
-    }
-  }, [completeSignInFetcher.state, completeSignInFetcher.data]);
 
   const isCommitting = commitFetcher.state !== 'idle';
   const canCommitAndPull = stagedCount > 0 && unstagedCount === 0;
@@ -1084,25 +997,9 @@ const ManualCommitForm: FC<ManualCommitFormProps> = ({
             onRetry={retryPush}
             projectId={projectId}
           />
-        ) : operationError && selectedProvider && isPushAuthError([operationError]) ? (
-          <GitOauthAuthBanner
-            selectedCredential={selectedCredential}
-            gitRepository={gitRepository}
-            repoLoadErrors={toOAuthBannerErrors([operationError])}
-            provider={selectedProvider}
-          />
-        ) : operationError && selectedCredential?.provider === 'custom' ? (
-          <p className="rounded-xs bg-(--color-danger)/20 p-2 text-sm text-(--color-font-danger)">
-            <Icon icon="exclamation-triangle" /> Remote connection is unavailable. Ensure your{' '}
-            <Button
-              className="inline cursor-pointer border-0 bg-transparent p-0 text-(--color-font-danger) underline"
-              onPress={() => showSettingsModal({ tab: 'credentials' })}
-            >
-              PAT Credential
-            </Button>{' '}
-            is valid, then try again.
-          </p>
-        ) : operationError ? (
+        ) : operationError && isPushAuthError([operationError]) ? (
+        <GitAuthErrorBanner />
+      ) : operationError ? (
           <p className="rounded-xs bg-(--color-danger)/20 p-2 text-sm text-(--color-font-danger)">
             <Icon icon="exclamation-triangle" /> {operationError}
           </p>
@@ -1601,10 +1498,6 @@ const OriginalGitProjectStagingModal: FC<
   };
 
   const gitRepository = gitChangesFetcher.data?.gitRepository ?? null;
-  const credentials = gitCredentialsFetcher.data?.credentials ?? [];
-  const providers = gitCredentialsFetcher.data?.providers ?? [];
-  const selectedCredential = credentials.find(c => c._id === gitRepository?.credentialsId) ?? null;
-  const selectedProvider = providers.find(p => p.type === selectedCredential?.provider) ?? null;
 
   const previewDiffItem = diffChangesFetcher.data && 'diff' in diffChangesFetcher.data ? diffChangesFetcher.data : null;
 
@@ -1843,9 +1736,6 @@ const OriginalGitProjectStagingModal: FC<
                         setShowConfirmDiscardAndPullModal={setShowConfirmDiscardAndPullModal}
                         onCommitSuccess={handleCommitSuccess}
                         diffChanges={diffChanges}
-                        gitRepository={gitRepository}
-                        selectedCredential={selectedCredential}
-                        selectedProvider={selectedProvider}
                         isNonOriginBranch={isNonOriginBranch}
                       />
                     )}
@@ -1863,8 +1753,6 @@ const OriginalGitProjectStagingModal: FC<
                         stageChanges={stageChanges}
                         unstageChanges={unstageChanges}
                         gitRepository={gitRepository}
-                        selectedCredential={selectedCredential}
-                        selectedProvider={selectedProvider}
                         isNonOriginBranch={isNonOriginBranch}
                       />
                     )}

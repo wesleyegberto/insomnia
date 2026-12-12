@@ -1,19 +1,14 @@
 import type { StorageRules } from 'insomnia-data';
-import type { GitCredentials, GitRepository, Project, ProviderEmail } from 'insomnia-data';
+import type { GitCredentials, GitRepository, Project } from 'insomnia-data';
 import { models } from 'insomnia-data';
 import { platform } from 'insomnia-data/common';
 import type { FC } from 'react';
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Button,
   Form,
   Input,
   Label,
-  ListBox,
-  ListBoxItem,
-  Popover,
-  Select,
-  SelectValue,
   TextField,
   Tooltip,
   TooltipTrigger,
@@ -26,10 +21,9 @@ import { LearnMoreLink } from '~/basic-components/link';
 import { useGitProjectInitCloneActionFetcher } from '~/routes/git.init-clone';
 import { useGitProjectRelocateActionFetcher } from '~/routes/git.relocate';
 import { useGitValidateCredentialsFetcher } from '~/routes/git.validate-credentials';
-import { useGitProviderEmailsLoaderFetcher } from '~/routes/git-provider.emails';
 import type { GitProviderOption } from '~/sync/git/providers/types';
 import { GitConnectionInfo } from '~/ui/components/git/connection-info';
-import { GitOauthAuthBanner } from '~/ui/components/git/git-oauth-auth-banner';
+import { GitAuthErrorBanner, isGitRepoLoadAuthHttp40Error } from '~/ui/components/git/git-auth-error-banner';
 import { GitRepoForm } from '~/ui/components/project/git-repo-form';
 import { GitRepoScanResult } from '~/ui/components/project/git-repo-scan-result';
 import { ProjectTypeSelect } from '~/ui/components/project/project-type-select';
@@ -44,8 +38,6 @@ import { useProjectUpdateActionFetcher } from '../../../routes/organization.$org
 import { Icon } from '../icon';
 import { showModal } from '../modals';
 import { AskModal } from '../modals/ask-modal';
-
-const { isGitCredentialsV2, isOAuthCredential } = models.gitCredentials;
 
 function isSwitchingStorageType(project: Project, storageType: 'local' | 'remote' | 'git') {
   if (storageType === 'git' && !models.project.isGitProject(project)) {
@@ -351,35 +343,7 @@ export const ProjectSettingsForm: FC<Props> = ({
       (!isSwitchingStorageType(project!, storageType) &&
         project?.gitRepositoryId === models.project.EMPTY_GIT_PROJECT_ID));
 
-  const emailsFetcher = useGitProviderEmailsLoaderFetcher();
-  const isLoadingEmails = emailsFetcher.state !== 'idle';
-
-  const availableEmails = useMemo(() => {
-    const fetchedEmails = emailsFetcher.data?.emails || [];
-    if (fetchedEmails.length > 0) {
-      return fetchedEmails;
-    }
-    if (selectedCredential && isGitCredentialsV2(selectedCredential) && isOAuthCredential(selectedCredential)) {
-      return selectedCredential.credentials?.emails || [];
-    }
-    return [];
-  }, [selectedCredential, emailsFetcher.data?.emails]);
-
-  const canFetchEmails =
-    selectedCredential &&
-    isGitCredentialsV2(selectedCredential) &&
-    isOAuthCredential(selectedCredential) &&
-    selectedProvider?.supportsFetchEmails;
-
-  const showEmailSelector = showGitConnectionInfo && canFetchEmails;
-  const [isEmailSelectOpen, setIsEmailSelectOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (canFetchEmails && selectedCredential && emailsFetcher.state === 'idle' && !emailsFetcher.data) {
-      emailsFetcher.load({ credentialsId: selectedCredential._id });
-    }
-  }, [canFetchEmails, selectedCredential, emailsFetcher]);
 
   const validateCredentialsFetcherLoad = validateCredentialsFetcher.load;
 
@@ -553,91 +517,8 @@ export const ProjectSettingsForm: FC<Props> = ({
                 authorName={selectedCredential?.author?.name || selectedCredential?.author?.email}
                 projectId={project!._id}
               />
-              <GitOauthAuthBanner
-                selectedCredential={selectedCredential}
-                gitRepository={gitRepository}
-                repoLoadErrors={credentialsValidationErrors}
-                provider={selectedProvider}
-              />
-              {showEmailSelector && !credentialsValidationErrors?.length ? (
-                <div className="flex flex-col gap-2">
-                  {isLoadingEmails ? (
-                    <div className="flex items-center gap-2 text-sm">
-                      <Icon icon="spinner" className="animate-spin" />
-                      <span>Loading emails...</span>
-                    </div>
-                  ) : availableEmails.length > 1 ? (
-                    <Select
-                      onOpenChange={setIsEmailSelectOpen}
-                      isOpen={isEmailSelectOpen}
-                      aria-label="Author Email"
-                      selectedKey={projectData.selectedAuthorEmail || selectedCredential?.author?.email}
-                      onSelectionChange={email => {
-                        setProjectData(prev => ({
-                          ...prev,
-                          selectedAuthorEmail: email,
-                        }));
-                      }}
-                    >
-                      <Label className="mb-2 px-0.5 pt-0 text-sm">Author Email</Label>
-                      <Button className="flex w-full flex-1 items-center justify-between gap-2 rounded-xs border border-solid border-(--hl-sm) bg-(--color-bg) px-2 py-1 text-(--color-font) ring-1 ring-transparent transition-colors placeholder:italic hover:bg-(--hl-xs) focus:ring-1 focus:ring-(--hl-md) focus:outline-hidden focus:ring-inset aria-pressed:bg-(--hl-sm)">
-                        <SelectValue<ProviderEmail> className="flex items-center justify-center gap-2 truncate">
-                          {({ selectedItem }) => {
-                            if (selectedItem) {
-                              return (
-                                <Fragment>
-                                  <span>{selectedItem.email}</span>
-                                  {selectedItem.primary && <span className="text-xs text-(--hl-lg)">(primary)</span>}
-                                </Fragment>
-                              );
-                            }
-                            return (
-                              projectData.selectedAuthorEmail || selectedCredential?.author?.email || 'Select an email'
-                            );
-                          }}
-                        </SelectValue>
-                        <Icon icon="caret-down" />
-                      </Button>
-                      <Popover className="isolate flex w-(--trigger-width) min-w-max flex-col overflow-hidden rounded-md border border-solid border-(--hl-sm) bg-(--color-bg) text-sm shadow-lg select-none">
-                        <ListBox
-                          items={availableEmails}
-                          className="min-w-max overflow-y-auto py-2 focus:outline-hidden"
-                        >
-                          {item => (
-                            <ListBoxItem
-                              id={item.email}
-                              key={item.email}
-                              className="flex h-(--line-height-xs) w-full items-center gap-2 bg-transparent px-(--padding-md) whitespace-nowrap text-(--color-font) transition-colors hover:bg-(--hl-sm) focus:bg-(--hl-xs) focus:outline-hidden disabled:cursor-not-allowed aria-selected:font-bold"
-                              aria-label={item.email}
-                              textValue={item.email}
-                              value={item}
-                            >
-                              {({ isSelected }) => (
-                                <Fragment>
-                                  <span>{item.email}</span>
-                                  {item.primary && <span className="text-xs text-(--hl-lg)">(primary)</span>}
-                                  {isSelected && (
-                                    <Icon icon="check" className="justify-self-end text-(--color-success)" />
-                                  )}
-                                </Fragment>
-                              )}
-                            </ListBoxItem>
-                          )}
-                        </ListBox>
-                      </Popover>
-                    </Select>
-                  ) : (
-                    <div className="text-[12px]">
-                      <div className="flex">
-                        <div className="w-[110px] font-semibold">Author Email</div>
-                        <div>
-                          {projectData.selectedAuthorEmail || selectedCredential?.author?.email || 'No email available'}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : selectedCredential?.author?.email && !credentialsValidationErrors?.length ? (
+              {isGitRepoLoadAuthHttp40Error(credentialsValidationErrors) && <GitAuthErrorBanner />}
+              {selectedCredential?.author?.email && !credentialsValidationErrors?.length ? (
                 <div className="text-[12px]">
                   <div className="flex">
                     <div className="w-[110px] font-semibold">Author Email</div>

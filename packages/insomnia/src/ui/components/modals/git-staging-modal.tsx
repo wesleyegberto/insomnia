@@ -22,7 +22,6 @@ import { useGitProjectStageActionFetcher } from '~/routes/git.stage';
 import { useGitProjectUnstageActionFetcher } from '~/routes/git.unstage';
 
 import { DiffEditor } from '../diff-view-editor';
-import { ConfigLink } from '../github-app-config-link';
 import { Icon } from '../icon';
 import { AlertModal } from './alert-modal';
 import { showModal } from './index';
@@ -210,7 +209,6 @@ export const GitStagingModal: FC<{ onClose: () => void }> = ({ onClose }) => {
                     {commitFetcher.data && commitFetcher.data.errors && commitFetcher.data.errors.length > 0 && (
                       <p className="rounded-xs bg-(--color-danger)/20 p-2 text-sm text-(--color-font-danger)">
                         <Icon icon="exclamation-triangle" /> {commitFetcher.data.errors.join('\n')}
-                        <ConfigLink small {...commitFetcher.data} />
                       </p>
                     )}
                   </form>

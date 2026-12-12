@@ -434,10 +434,6 @@ const requestFill = (
  */
 export class NativeProvider implements GitRemoteProvider<NativeProviderConfig> {
   readonly config: NativeProviderConfig;
-  readonly supportsOAuth = false;
-  readonly supportsFetchRepos = false;
-  readonly supportsFetchEmails = false;
-  readonly supportsAutoRenew = false;
 
   /**
    * Full `git credential fill` output of credentials handed to isomorphic-git,

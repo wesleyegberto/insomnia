@@ -124,10 +124,6 @@ export const getAIServiceURL = () => env.INSOMNIA_AI_URL || 'https://ai-helper.i
 // App website
 export const getAppWebsiteBaseURL = () => env.INSOMNIA_APP_WEBSITE_URL || 'https://app.insomnia.rest';
 
-// GitHub API
-export const getGitHubRestApiUrl = () => env.INSOMNIA_GITHUB_REST_API_URL || 'https://api.github.com';
-export const getGitHubGraphQLApiURL = () => env.INSOMNIA_GITHUB_API_URL || `${getGitHubRestApiUrl()}/graphql`;
-
 // SYNC
 export const DEFAULT_BRANCH_NAME = 'master';
 

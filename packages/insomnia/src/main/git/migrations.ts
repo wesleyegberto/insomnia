@@ -272,3 +272,74 @@ async function ensureNativeCredentialExists(): Promise<void> {
     console.log('[git-credentials-migration] Created native credential singleton');
   }
 }
+
+export interface LegacyGitCredentialInfo {
+  _id: string;
+  name: string;
+  provider: string;
+  authorName: string;
+  /** Names of the git repositories (by URI) that still use this credential. */
+  repositoryUris: string[];
+}
+
+/**
+ * Credentials that are not the native (system git) one. They come from the removed
+ * GitHub/GitLab OAuth, access token and legacy formats and are slated for removal.
+ */
+export async function getLegacyGitCredentials(): Promise<LegacyGitCredentialInfo[]> {
+  const all = await services.gitCredentials.all();
+  const legacy = all.filter(credential => credential.provider !== 'native');
+  const result: LegacyGitCredentialInfo[] = [];
+  for (const credential of legacy) {
+    const repositories = await services.gitRepository.getAllByCredentialId(credential._id);
+    result.push({
+      _id: credential._id,
+      name: credential.name || credential.provider,
+      provider: credential.provider,
+      authorName: credential.author?.name || '',
+      repositoryUris: repositories.map(repository => repository.uri),
+    });
+  }
+  return result;
+}
+
+/**
+ * Points every repository that uses a legacy credential (or still carries inline legacy
+ * credentials) to the native credential, then removes the legacy credentials.
+ * Repositories are never deleted: their local clone and history are kept untouched.
+ */
+export async function migrateLegacyGitCredentialsToNative(): Promise<{ migratedRepositories: number; removedCredentials: number }> {
+  await ensureNativeCredentialExists();
+  const native = await database.findOne<GitCredentials>(models.gitCredentials.type, { provider: 'native' });
+  if (!native) {
+    throw new Error('Native git credential not found');
+  }
+
+  const legacy = (await services.gitCredentials.all()).filter(credential => credential.provider !== 'native');
+  const legacyIds = new Set(legacy.map(credential => credential._id));
+  const repositories = await services.gitRepository.all();
+  let migratedRepositories = 0;
+
+  await database.bufferChangesIndefinitely();
+  try {
+    for (const repository of repositories) {
+      const usesLegacyCredential = !!repository.credentialsId && legacyIds.has(repository.credentialsId);
+      if (!usesLegacyCredential && !repository.credentials) {
+        continue;
+      }
+      await services.gitRepository.update(repository, {
+        credentialsId: native._id,
+        credentials: null,
+        author: { name: '', email: '' },
+      });
+      migratedRepositories++;
+    }
+    for (const credential of legacy) {
+      await services.gitCredentials.remove(credential);
+    }
+  } finally {
+    await database.flushChanges();
+  }
+
+  return { migratedRepositories, removedCredentials: legacy.length };
+}

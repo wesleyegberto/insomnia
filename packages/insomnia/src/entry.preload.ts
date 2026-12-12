@@ -196,10 +196,8 @@ const git: GitServiceAPI = {
     invokeWithNormalizedError('git.migrateLegacyInsomniaFolderToFile', options),
 
   listGitProviders: () => invokeWithNormalizedError('git.listGitProviders'),
-  initSignInToGitProvider: options => invokeWithNormalizedError('git.initSignInToGitProvider', options),
-  completeSignInToGitProvider: options => invokeWithNormalizedError('git.completeSignInToGitProvider', options),
-  getGitProviderRepositories: options => invokeWithNormalizedError('git.getGitProviderRepositories', options),
-  getGitProviderEmails: options => invokeWithNormalizedError('git.getGitProviderEmails', options),
+  getLegacyGitCredentialsInfo: () => invokeWithNormalizedError('git.getLegacyGitCredentialsInfo'),
+  migrateLegacyGitCredentials: () => invokeWithNormalizedError('git.migrateLegacyGitCredentials'),
   getCurrentBranchByRepositoryId: options => invokeWithNormalizedError('git.getCurrentBranchByRepositoryId', options),
   getBranchRemoteInfo: options => invokeWithNormalizedError('git.getBranchRemoteInfo', options),
   runAllGitRepoMigrations: () => invokeWithNormalizedError('git.runAllGitRepoMigrations'),
@@ -484,8 +482,6 @@ const env: Window['env'] = {
   INSOMNIA_AI_URL: process.env.INSOMNIA_AI_URL,
   INSOMNIA_APP_WEBSITE_URL: process.env.INSOMNIA_APP_WEBSITE_URL,
   // GitHub API URL overrides for GitHub Enterprise targets
-  INSOMNIA_GITHUB_REST_API_URL: process.env.INSOMNIA_GITHUB_REST_API_URL,
-  INSOMNIA_GITHUB_API_URL: process.env.INSOMNIA_GITHUB_API_URL,
 };
 
 if (process.contextIsolated) {

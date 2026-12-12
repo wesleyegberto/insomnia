@@ -1,7 +1,7 @@
 import type { GitProviderOption, GitRemoteProvider, GitRemoteProviderType, ValidationResult } from './types';
 
 export class GitRemoteProviderRegistry {
-  private providers = new Map<GitRemoteProviderType, GitRemoteProvider>();
+  private providers = new Map<string, GitRemoteProvider>();
 
   /**
    * Register a provider
@@ -17,14 +17,14 @@ export class GitRemoteProviderRegistry {
   /**
    * Get provider by type
    */
-  get(type: GitRemoteProviderType): GitRemoteProvider | undefined {
+  get(type: string): GitRemoteProvider | undefined {
     return this.providers.get(type);
   }
 
   /**
    * Get provider by type (throws if not found)
    */
-  getOrThrow(type: GitRemoteProviderType): GitRemoteProvider {
+  getOrThrow(type: string): GitRemoteProvider {
     const provider = this.get(type);
     if (!provider) {
       throw new Error(`Provider '${type}' is not registered`);
@@ -35,7 +35,7 @@ export class GitRemoteProviderRegistry {
   /**
    * Check if provider exists
    */
-  has(type: GitRemoteProviderType): boolean {
+  has(type: string): boolean {
     return this.providers.has(type);
   }
 
@@ -56,10 +56,6 @@ export class GitRemoteProviderRegistry {
       displayName: provider.config.displayName,
       description: provider.config.description,
       iconName: provider.config.iconName,
-      supportsOAuth: provider.supportsOAuth,
-      supportsFetchRepos: provider.supportsFetchRepos,
-      supportsFetchEmails: provider.supportsFetchEmails,
-      supportsAutoRenew: provider.supportsAutoRenew,
     }));
   }
 

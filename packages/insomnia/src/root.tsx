@@ -24,10 +24,6 @@ import { useLatest } from 'react-use';
 import { EXTERNAL_VAULT_PLUGIN_NAME, isDevelopment } from '~/common/constants';
 import { parseDeepLinkUrl as parseImportDeepLinkUrl, resolveImportDeepLink } from '~/common/import-deep-link';
 import { useDefaultBrowserRedirectActionFetcher } from '~/routes/auth.default-browser-redirect';
-import {
-  GIT_PROVIDER_COMPLETE_SIGN_IN_FETCHER_KEY,
-  useGitProviderCompleteSignInFetcher,
-} from '~/routes/git-credentials.complete-sign-in';
 import { useWorkspaceLoaderData } from '~/routes/organization.$organizationId.project.$projectId.workspace.$workspaceId';
 import { useProjectNewActionFetcher } from '~/routes/organization.$organizationId.project.new';
 import { CopyButton } from '~/ui/components/base/copy-button';
@@ -336,9 +332,6 @@ const RootContent = () => {
 
   const { mutateAsync: createCloudCredentials } = useCreateCloudCredential();
   const { submit: redirectToDefaultBrowserSubmit } = useDefaultBrowserRedirectActionFetcher();
-  const { submit: gitProviderCompleteSignInSubmit } = useGitProviderCompleteSignInFetcher({
-    key: GIT_PROVIDER_COMPLETE_SIGN_IN_FETCHER_KEY,
-  });
   const navigate = useNavigate();
 
   const { revalidate } = useRevalidator();
@@ -518,25 +511,6 @@ const RootContent = () => {
           },
         });
       }
-      if (
-        urlWithoutParams === 'insomnia://oauth/github/authenticate' ||
-        urlWithoutParams === 'insomnia://oauth/github-app/authenticate'
-      ) {
-        const { code, state } = params;
-        return gitProviderCompleteSignInSubmit({
-          code,
-          state,
-          provider: 'github',
-        });
-      }
-      if (urlWithoutParams === 'insomnia://oauth/gitlab/authenticate') {
-        const { code, state } = params;
-        return gitProviderCompleteSignInSubmit({
-          code,
-          state,
-          provider: 'gitlab',
-        });
-      }
       if (urlWithoutParams === 'insomnia://system-browser-oauth/redirect') {
         const { url: redirectUrl, encryptedUrl: encryptedRedirectUrl, encryptedKey, iv } = params;
         if (redirectUrl) {
@@ -633,7 +607,6 @@ const RootContent = () => {
     });
   }, [
     createCloudCredentials,
-    gitProviderCompleteSignInSubmit,
     navigate,
     openFolderSubmit,
     organizationId,

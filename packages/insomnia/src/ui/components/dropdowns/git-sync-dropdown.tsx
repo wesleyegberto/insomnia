@@ -22,9 +22,7 @@ import { useGitProjectPushActionFetcher } from '~/routes/git.push';
 import { useGitProjectRepoFetcher } from '~/routes/git.repo';
 import { useGitProjectResetActionFetcher } from '~/routes/git.reset';
 import { useGitProjectStatusActionFetcher } from '~/routes/git.status';
-import { getOauth2FormatName } from '~/sync/git/get-oauth2-format-name';
 
-import { ConfigLink } from '../github-app-config-link';
 import { Icon } from '../icon';
 import { showModal } from '../modals';
 import { AlertModal } from '../modals/alert-modal';
@@ -100,7 +98,6 @@ export const GitSyncDropdown: FC<Props> = ({ gitRepository, isInsomniaSyncEnable
         message: (
           <>
             {errors.join('\n')}
-            <ConfigLink {...gitPushFetcher.data} />
           </>
         ),
       });
@@ -143,14 +140,7 @@ export const GitSyncDropdown: FC<Props> = ({ gitRepository, isInsomniaSyncEnable
     });
   }
 
-  let iconClassName: IconProp = ['fab', 'git-alt'];
-  const providerName = getOauth2FormatName(gitRepository?.credentials);
-  if (providerName === 'github') {
-    iconClassName = ['fab', 'github'];
-  }
-  if (providerName === 'gitlab') {
-    iconClassName = ['fab', 'gitlab'];
-  }
+  const iconClassName: IconProp = ['fab', 'git-alt'];
 
   const isLoading =
     gitRepoDataFetcher.state === 'loading' ||
@@ -200,7 +190,6 @@ export const GitSyncDropdown: FC<Props> = ({ gitRepository, isInsomniaSyncEnable
                       message: (
                         <>
                           {result.errors.join('\n')}
-                          <ConfigLink {...{ gitRepository, errors: [result.errors.join('\n')] }} />
                         </>
                       ),
                       bodyClassName: 'whitespace-break-spaces',
@@ -240,7 +229,6 @@ export const GitSyncDropdown: FC<Props> = ({ gitRepository, isInsomniaSyncEnable
                 message: (
                   <>
                     {errorMessage}
-                    <ConfigLink {...{ gitRepository, errors: [errorMessage] }} />
                   </>
                 ),
                 bodyClassName: 'whitespace-break-spaces',
